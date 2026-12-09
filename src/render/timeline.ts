@@ -14,10 +14,14 @@ export function arenaViewport(width: number, height: number) {
   return { scale, centerY: portrait ? Math.max(170 * scale + 8, height * 0.46) : height / 2 };
 }
 
+// How many art pixels now stand where one did when an art pixel was one and a half world
+// units: pixel-sized marks, lights and offsets drawn by hand multiply by it.
+export const DETAIL = 1.5;
+
 // The scene draws at art resolution, one canvas pixel per art pixel, and the browser
-// upscales the canvas once by `px` whole device pixels. An art pixel is about one and a
-// half world units of the arena wide. `unit` is CSS pixels per canvas pixel; the canvas
-// rounds up to cover the window and its container clips the overshoot.
+// upscales the canvas once by `px` whole device pixels. An art pixel is about one world unit
+// of the arena wide. `unit` is CSS pixels per canvas pixel; the canvas rounds up to cover the
+// window and its container clips the overshoot.
 export function pixelFrame(
   width: number,
   height: number,
@@ -25,7 +29,10 @@ export function pixelFrame(
   arenaHeight: number,
   density: number,
 ) {
-  const px = Math.max(1, Math.round(arenaViewport(arenaWidth, arenaHeight).scale * 1.5 * density)),
+  const px = Math.max(
+      1,
+      Math.round((arenaViewport(arenaWidth, arenaHeight).scale * 1.5 * density) / DETAIL),
+    ),
     unit = px / density;
   // The browser rounds a CSS size to 1/64 pixel, so a canvas `n * unit` wide drifts by a
   // device pixel somewhere across the screen unless that size is whole: the canvas grows in

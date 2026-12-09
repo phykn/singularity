@@ -244,23 +244,26 @@ function drawKill({ g, fx, paint, time, scale, from }: Frame) {
     if (fx.particle) paint.particle(fx.particle, from, fx.boss);
     return;
   }
-  // A pop matches what died: a small flash and four shards for a plain particle, a heavy
-  // impact for a dense one and the full breaking ring only for a giant.
+  // A pop matches what died: a white flash and four shards for a plain particle, a heavy
+  // impact for a dense one and the full breaking ring and glow only for a giant. Shards never
+  // dim: they start white, take the particle's color, then drop out one by one, so a pop
+  // leaves no haze.
   const color = fx.particle ? particleColors[fx.particle] : BLUE,
     big = fx.radius > 30,
     small = fx.radius < 10,
-    travel = fx.radius * 0.5 + (4 + fx.radius * 0.8) * (1 - (1 - local) ** 2);
-  paint.sprite(big ? 'burst' : small ? 'hit' : 'impact', from, local, color, 1, true);
-  if (local < 0.5)
-    paint.glow(from, color, 0.18 * (1 - local * 2), (big ? 40 : small ? 10 : 16) + fx.radius * 0.6);
+    travel = fx.radius * 0.5 + (4 + fx.radius * 0.8) * (1 - (1 - local) ** 2),
+    count = big ? 14 : small ? 4 : 6;
+  if (!small) paint.sprite(big ? 'burst' : 'impact', from, local, color, 1, true);
+  else if (local < 0.15) dot(g, from.x, from.y, WHITE, 1, scale);
+  if (big && local < 0.5) paint.glow(from, color, 0.18 * (1 - local * 2), 40 + fx.radius * 0.6);
   shards(
     g,
     from,
-    big ? 14 : small ? 4 : 6,
+    Math.ceil(count * Math.min(1, 1.6 * (1 - local))),
     (i) => travel * (i % 3 ? 1 : 0.7),
     fx.born * 7,
-    color,
-    1 - local,
+    local < 0.2 ? WHITE : color,
+    1,
     2 / scale,
   );
 }

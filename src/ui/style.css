@@ -1481,7 +1481,7 @@ b {
 }
 .event-banner {
   position: absolute;
-  top: 25%;
+  top: 14%;
   left: 50%;
   transform: translateX(-50%);
   max-width: calc(100% - 24px);

@@ -1,13 +1,14 @@
 import type { ParticleKind } from '../game/rules.ts';
 import type { BossKind } from '../game/rules.ts';
 
-// The electron is drawn in code. Digits index the palette: 1 rim, 2 shade, 3 body, 4 highlight,
-// 5 outline.
+// The electron and satellites are drawn in code. Digits index the palette: 1 rim, 2 shade,
+// 3 body, 4 highlight, 5 outline.
 type Cell = (dx: number, dy: number) => string;
 
-function draw(cell: Cell): string[] {
-  return Array.from({ length: 16 }, (_, y) =>
-    Array.from({ length: 16 }, (_, x) => cell(x - 7.5, y - 7.5)).join(''),
+function draw(cell: Cell, size = 24): string[] {
+  const middle = size / 2 - 0.5;
+  return Array.from({ length: size }, (_, y) =>
+    Array.from({ length: size }, (_, x) => cell(x - middle, y - middle)).join(''),
   );
 }
 
@@ -20,21 +21,24 @@ function ball(dx: number, dy: number, radius: number): string {
   return Math.hypot(dx + radius * 0.25, dy + radius * 0.3) > radius * 0.78 ? '2' : '3';
 }
 
-const sphere = (diameter: number) => draw((dx, dy) => ball(dx, dy, diameter / 2));
+const sphere = (diameter: number) => draw((dx, dy) => ball(dx, dy, diameter / 2), 12);
 
-// The player's electron: a white-hot ball in a dark one-pixel outline with four spark points,
-// so it never reads as one of the round particles around it.
+// The player's electron: a white-hot orb, its middle burning white through a cyan body, in a
+// dark one-pixel outline, so it stays the brightest, cleanest point on the field. The crackle
+// around it is drawn live.
 const electron = draw((dx, dy) => {
   const distance = Math.hypot(dx, dy);
-  if (distance <= 3.5) return ball(dx, dy, 3.5);
-  if (distance <= 4.5) return '5';
-  return Math.min(Math.abs(dx), Math.abs(dy)) < 1 && distance <= 6 ? '4' : '.';
+  if (distance <= 1.6) return '4';
+  if (distance <= 2.8) return '3';
+  if (distance <= 4.2) return distance <= 3.6 && dx + dy < 0 ? '3' : '2';
+  if (distance <= 5.2) return '1';
+  return distance <= 6.2 ? '5' : '.';
 });
-export const particleArt = { electron, electronSurge: electron, satellite: sphere(4) };
+export const particleArt = { electron, electronSurge: electron, satellite: sphere(6) };
 
 export const particlePalettes: Record<keyof typeof particleArt, string[]> = {
-  electron: ['', '#4fc6e6', '#8fe6f7', '#d2f8ff', '#ffffff', '#081a26'],
-  electronSurge: ['', '#c8932e', '#f0c35a', '#ffe9a8', '#ffffff', '#24160a'],
+  electron: ['', '#2aa6d2', '#6edff7', '#c6f7ff', '#ffffff', '#123c50'],
+  electronSurge: ['', '#c08622', '#f0c35a', '#ffecb0', '#ffffff', '#24160a'],
   satellite: ['', '#296175', '#499ab0', '#91dceb', '#e4fcff'],
 };
 
@@ -60,7 +64,7 @@ export const bossFrames: Record<BossKind, number> = {
 export const particleColors: Record<ParticleKind, number> = {
   quark: 0xc4657a,
   proton: 0xd98b45,
-  muon: 0x9a86d4,
+  muon: 0xa894ec,
   neutron: 0xa89a84,
   neutrino: 0xa8aebe,
   meson: 0xa6cc5c,

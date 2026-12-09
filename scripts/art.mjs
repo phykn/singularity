@@ -52,33 +52,33 @@ try {
     );
     writeFileSync('src/art/assets/controls.png', Buffer.from(controls, 'base64'));
     console.log('Packed 8 generated controls into the 128×64 transparent atlas.');
-    // Giants are trimmed and fitted into 48-pixel cells through scripts/pixel.mjs.
+    // Giants are trimmed and fitted into 72-pixel cells through scripts/pixel.mjs.
     const bosses = [];
     for (let i = 0; i < 5; i++)
       bosses.push(
         await pixelate(page, 'assets/boss-art/middle-source.png', {
           crop: [i * 512, 0, 512, 512],
           trim: true,
-          width: 24,
-          colors: 12,
+          width: 36,
+          colors: 14,
           outline: true,
         }),
       );
     bosses.push(
       await pixelate(page, 'assets/boss-art/final-source.png', {
         trim: true,
-        width: 30,
-        colors: 14,
+        width: 45,
+        colors: 16,
         outline: true,
       }),
     );
     writeFileSync(
       'src/art/assets/bosses.png',
-      Buffer.from(await strip(page, bosses, 48), 'base64'),
+      Buffer.from(await strip(page, bosses, 72), 'base64'),
     );
-    console.log('Pixelated 6 giants into 48-pixel cells.');
+    console.log('Pixelated 6 giants into 72-pixel cells.');
     // The backdrop layers become clean pixel art on a
-    // true grid (scripts/pixel.mjs). The backdrop is cut to 320×640, a little over the canvas on a
+    // true grid (scripts/pixel.mjs). The backdrop is cut to 480×960, a little over the canvas on a
     // phone, so its clouds stay on screen, and fades into its void at the border; the game draws every layer at one art pixel.
     const art = [
       [
@@ -86,17 +86,17 @@ try {
         'nebula',
         {
           crop: [48, 0, 672, 1344],
-          width: 320,
-          height: 640,
-          colors: 12,
-          dither: 4,
+          width: 480,
+          height: 960,
+          colors: 8,
+          dither: 1,
           clean: true,
-          fade: 56,
+          fade: 84,
           stars: true,
           starLevel: 0,
           starPeak: 110,
           ceiling: 60,
-          despike: 8,
+          despike: 12,
         },
       ],
       [
@@ -104,11 +104,11 @@ try {
         'dust',
         {
           crop: [48, 0, 672, 1344],
-          width: 320,
-          height: 640,
+          width: 480,
+          height: 960,
           stars: true,
           starLevel: 0.5,
-          clear: 120,
+          clear: 180,
           only: 'stars',
         },
       ],

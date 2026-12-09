@@ -52,9 +52,10 @@ export class SpritePool {
 
 const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
-// Fills (or refills) a texture with one color whose alpha steps in sixths, ordered-dithered
-// between steps. Lights are painted at the size they are drawn, never scaled, so their
-// dither stays on the art pixel grid.
+// Fills (or refills) a texture with one color whose alpha steps in sixths. Wide washes (the
+// vignette and the alarm) are ordered-dithered between steps so they never band; small
+// lights keep clean concentric steps, so a glow reads as crisp rings, not as noise. Lights are
+// painted at the size they are drawn, never scaled, so they stay on the art pixel grid.
 export function paintLight(
   scene: Phaser.Scene,
   key: string,
@@ -62,6 +63,7 @@ export function paintLight(
   height: number,
   alpha: (x: number, y: number) => number,
   shade = 255,
+  dither = true,
 ): void {
   if (scene.textures.exists(key)) scene.textures.remove(key);
   const texture = scene.textures.createCanvas(key, width, height)!,
@@ -70,7 +72,7 @@ export function paintLight(
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
       const i = (y * width + x) * 4,
-        level = alpha(x, y) * 6 + bayer[(y % 4) * 4 + (x % 4)] / 16 - 0.5;
+        level = alpha(x, y) * 6 + (dither ? bayer[(y % 4) * 4 + (x % 4)] / 16 - 0.5 : 0);
       image.data.fill(shade, i, i + 3);
       image.data[i + 3] = Math.round((clamp(Math.round(level), 0, 6) / 6) * 255);
     }
@@ -80,13 +82,21 @@ export function paintLight(
 
 // A round additive light `radius` art pixels across its half, painted once per radius.
 export function glowTexture(scene: Phaser.Scene, radius: number): string {
-  const r = Math.max(2, Math.min(96, Math.round(radius))),
+  const r = Math.max(2, Math.min(144, Math.round(radius))),
     key = `glow-${r}`;
   if (!scene.textures.exists(key))
-    paintLight(scene, key, r * 2, r * 2, (x, y) => {
-      const d = Math.hypot(x + 0.5 - r, y + 0.5 - r) / r;
-      return d >= 1 ? 0 : d < 0.25 ? 0.6 - d * 0.6 : 0.45 * (1 - (d - 0.25) / 0.75);
-    });
+    paintLight(
+      scene,
+      key,
+      r * 2,
+      r * 2,
+      (x, y) => {
+        const d = Math.hypot(x + 0.5 - r, y + 0.5 - r) / r;
+        return d >= 1 ? 0 : d < 0.25 ? 0.6 - d * 0.6 : 0.45 * (1 - (d - 0.25) / 0.75);
+      },
+      255,
+      false,
+    );
   return key;
 }
 
@@ -148,25 +158,26 @@ const small = [
   '000000111000000',
 ];
 const fonts = {
-  crit: { glyphs: small, width: 3, color: '#ffda96' },
-  normal: { glyphs: small, width: 3, color: '#f1fcff' },
-  low: { glyphs: small, width: 3, color: '#9fd3e0' },
+  crit: { glyphs: small, width: 3, glyph: 2, color: '#ffda96' },
+  normal: { glyphs: small, width: 3, glyph: 1, color: '#dcecf2' },
+  low: { glyphs: small, width: 3, glyph: 1, color: '#8fbccb' },
 };
 type Font = keyof typeof fonts;
 
-// Integer damage labels in hand-drawn 3x5 pixel digits with a one-pixel dark outline, always
-// at one art pixel per font pixel; crits take their own color. Hits on one spot in one moment
-// merge into one number, labels that would overlap stack upward, and all stay inside the arena
-// (`reach` canvas pixels either side of `centerX`).
+// Integer damage labels in hand-drawn 3x5 pixel digits with a one-pixel dark outline, one art
+// pixel per font pixel and two for crits, which take their own color. Hits on one spot in one
+// moment merge into one number; at most three crits and only the newest routine hit show, so
+// the field never fills with numbers. Labels that would overlap stack upward, and all stay
+// inside the arena (`reach` canvas pixels either side of `centerX`).
 export class DamageLabels {
   private readonly texts: Phaser.GameObjects.BitmapText[] = [];
   private readonly add: Phaser.GameObjects.GameObjectFactory;
 
   constructor(scene: Phaser.Scene) {
     this.add = scene.add;
-    for (const [key, { glyphs, width, color }] of Object.entries(fonts)) {
+    for (const [key, { glyphs, width, glyph: dot, color }] of Object.entries(fonts)) {
       const height = glyphs[0].length / width,
-        cell = { width: width + 2, height: height + 2 },
+        cell = { width: width * dot + 2, height: height * dot + 2 },
         canvas = document.createElement('canvas'),
         ctx = canvas.getContext('2d')!;
       canvas.width = cell.width * glyphs.length;
@@ -184,15 +195,20 @@ export class DamageLabels {
               [1, 1],
             ])
               ctx.fillRect(
-                i * cell.width + 1 + (p % width) + dx,
-                1 + Math.floor(p / width) + dy,
-                1,
-                1,
+                i * cell.width + 1 + (p % width) * dot + dx,
+                1 + Math.floor(p / width) * dot + dy,
+                dot,
+                dot,
               );
         ctx.fillStyle = color;
         for (let p = 0; p < glyph.length; p++)
           if (lit(p))
-            ctx.fillRect(i * cell.width + 1 + (p % width), 1 + Math.floor(p / width), 1, 1);
+            ctx.fillRect(
+              i * cell.width + 1 + (p % width) * dot,
+              1 + Math.floor(p / width) * dot,
+              dot,
+              dot,
+            );
       });
       scene.textures.addCanvas(`damage-${key}`, canvas);
       // Phaser declares font data; Parse returns its cache entry.
@@ -210,7 +226,7 @@ export class DamageLabels {
       }) as unknown as { data: Phaser.Types.GameObjects.BitmapText.BitmapFontData };
       entry.data.size = cell.height;
       for (const glyph of Object.values(entry.data.chars))
-        Object.assign(glyph, { xAdvance: width + 1 });
+        Object.assign(glyph, { xAdvance: width * dot + 2 });
       scene.cache.bitmapFont.add(`damage-${key}`, entry);
     }
   }
@@ -234,14 +250,17 @@ export class DamageLabels {
         y = centerY + (n.y - CENTER.y) * scale,
         same = merged.find(
           (m) =>
-            Math.abs(m.born - n.born) < 0.12 && Math.abs(m.x - x) < 12 && Math.abs(m.y - y) < 12,
+            Math.abs(m.born - n.born) < 0.12 && Math.abs(m.x - x) < 18 && Math.abs(m.y - y) < 18,
         );
       if (same) {
         same.value += n.value;
         same.crit ||= !!n.crit;
       } else merged.push({ x, y, born: n.born, value: n.value, crit: !!n.crit });
     }
-    const shown = merged.slice(-4).reverse(),
+    const shown = [
+        ...merged.filter((n) => !n.crit).slice(-1),
+        ...merged.filter((n) => n.crit).slice(-3),
+      ].sort((a, b) => b.born - a.born),
       placed: { x: number; y: number; w: number; h: number }[] = [];
     let used = 0;
     for (const damage of shown) {
@@ -252,10 +271,11 @@ export class DamageLabels {
         label = String(Math.round(damage.value)),
         // White for a hit, gold only for a crit, a cool blue for a graze.
         font: Font = damage.crit ? 'crit' : damage.value > 2 ? 'normal' : 'low',
-        size = fonts[font].glyphs[0].length / fonts[font].width + 2,
-        w = label.length * (fonts[font].width + 1) + 1,
+        { glyphs, width, glyph } = fonts[font],
+        size = (glyphs[0].length / width) * glyph + 2,
+        w = label.length * (width * glyph + 2),
         x = Math.round(clamp(damage.x, centerX - reach + w / 2, centerX + reach - w / 2));
-      let y = Math.round(clamp(damage.y - 3 - age * 11, top + size, bottom));
+      let y = Math.round(clamp(damage.y - 5 - age * 16, top + size, bottom));
       // Rise above every label in the way; a label with no room left is dropped.
       let free = false;
       for (let tries = 0; tries < 7 && y >= top + size; tries++) {
@@ -264,10 +284,10 @@ export class DamageLabels {
         );
         const covers =
             electron &&
-            Math.abs(electron.x - x) * 2 < w + 12 &&
-            y > electron.y - 6 &&
-            y - size < electron.y + 6,
-          blocker = hit ?? (covers ? { y: electron.y + 6, h: 12 } : undefined);
+            Math.abs(electron.x - x) * 2 < w + 18 &&
+            y > electron.y - 9 &&
+            y - size < electron.y + 9,
+          blocker = hit ?? (covers ? { y: electron.y + 9, h: 18 } : undefined);
         if (!blocker) {
           free = true;
           break;

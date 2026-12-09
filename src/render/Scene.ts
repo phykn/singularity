@@ -27,7 +27,7 @@ import {
 } from './sprites.ts';
 import { PixelPen } from './pen.ts';
 import { drawRhythm } from './rhythm.ts';
-import { arenaViewport, beyondFrame, endingFrame } from './timeline.ts';
+import { DETAIL, arenaViewport, beyondFrame, endingFrame } from './timeline.ts';
 import type { EndingFrame } from './timeline.ts';
 
 // Phaser.TintModes.ADD: brightens without flattening, so a held pop keeps its shape and colour.
@@ -38,9 +38,18 @@ const addTint = 2,
 // A crowd starts above CROWD particles and ends below CROWD_END, so it does not flicker.
 const CROWD = 130,
   CROWD_END = 100,
-  FAR_ROW = 6,
-  // Each particle's outline alone, laid under every body.
-  OUTLINE_ROW = 12;
+  FAR_ROW = 6;
+// How far each kind of beam bends off its line, in pre-detail art pixels.
+const jags: Record<BeamId, number> = {
+  basic: 2.6,
+  chain: 3,
+  pierce: 2,
+  strike: 4.5,
+  spark: 2.4,
+  charge: 3.5,
+  trail: 0,
+  return: 2.2,
+};
 const quarter = (angle: number) => Math.round(angle / (Math.PI / 2)) * (Math.PI / 2);
 // Screen reactions to the few big events (giants, the breach, an evolution): shake in art
 // pixels, a soft full-screen flash and a zoom punch. Routine events keep to their own spot.
@@ -49,8 +58,8 @@ type Jolt = { shake: number; flash: number; color: number; zoom: number };
 const jolts: Partial<Record<Game['events'][number]['kind'], Jolt>> = {
   boss: { shake: 2, flash: 0.15, color: RED, zoom: 0 },
   'final-boss': { shake: 3, flash: 0.2, color: GOLD, zoom: 0 },
-  'boss-down': { shake: 2, flash: 0.22, color: WHITE, zoom: 0.02 },
-  'final-boss-down': { shake: 3, flash: 0.25, color: WHITE, zoom: 0.03 },
+  'boss-down': { shake: 2, flash: 0.08, color: WHITE, zoom: 0.02 },
+  'final-boss-down': { shake: 3, flash: 0.1, color: WHITE, zoom: 0.03 },
   critical: { shake: 2, flash: 0.2, color: RED, zoom: 0 },
   evolve: { shake: 0, flash: 0.15, color: GOLD, zoom: 0 },
 };
@@ -68,6 +77,7 @@ export class Scene extends Phaser.Scene {
   private flat!: Phaser.GameObjects.Graphics;
   private beams!: Phaser.GameObjects.Graphics;
   private beamRims!: Phaser.GameObjects.Graphics;
+  private sparks!: Phaser.GameObjects.Graphics;
   // Canvas pixels beams have drawn this frame.
   private beamCells = new Set<number>();
   private beamLines: { x: number; y: number; angle: number; length: number }[] = [];
@@ -130,11 +140,11 @@ export class Scene extends Phaser.Scene {
 
   preload(): void {
     this.load.spritesheet('effects', effectsUrl, { frameWidth: 32, frameHeight: 32 });
-    this.load.spritesheet('particles', particlesUrl, { frameWidth: 16, frameHeight: 16 });
-    this.load.spritesheet('bosses', bossesUrl, { frameWidth: 48, frameHeight: 48 });
+    this.load.spritesheet('particles', particlesUrl, { frameWidth: 24, frameHeight: 24 });
+    this.load.spritesheet('bosses', bossesUrl, { frameWidth: 72, frameHeight: 72 });
     this.load.image('nebula', nebulaUrl);
     this.load.image('dust', dustUrl);
-    this.load.spritesheet('core', coreUrl, { frameWidth: 52, frameHeight: 52 });
+    this.load.spritesheet('core', coreUrl, { frameWidth: 78, frameHeight: 78 });
   }
 
   create(): void {
@@ -153,6 +163,7 @@ export class Scene extends Phaser.Scene {
     this.beams = this.add.graphics().setDepth(1);
     this.beamRims = this.add.graphics().setDepth(0.99);
     this.gate = this.add.graphics().setDepth(1.95);
+    this.sparks = this.add.graphics().setDepth(2.01);
     this.vignette = this.add.image(0, 0, '__WHITE').setOrigin(0).setDepth(-1);
     this.edge = this.add.image(0, 0, '__WHITE').setOrigin(0).setDepth(-1).setBlendMode(ADD);
     this.overlay = this.add.graphics().setDepth(4).setBlendMode(ADD);
@@ -175,6 +186,7 @@ export class Scene extends Phaser.Scene {
     this.flat.clear();
     this.beams.clear();
     this.beamRims.clear();
+    this.sparks.clear();
     this.beamCells.clear();
     this.beamLines.length = 0;
     this.gate.clear();
@@ -261,14 +273,14 @@ export class Scene extends Phaser.Scene {
       shiftX = this.view.x - (this.view.centerX - CENTER.x * this.view.scale),
       shiftY = this.view.y - (this.view.centerY - CENTER.y * this.view.scale);
     this.nebula.setPosition(
-      Math.round(width / 2 + shiftX * 0.3 + (still ? 0 : Math.sin(now * 0.05) * 4)),
-      Math.round(height / 2 + shiftY * 0.3 + (still ? 0 : Math.cos(now * 0.04) * 4)),
+      Math.round(width / 2 + shiftX * 0.3 + (still ? 0 : Math.sin(now * 0.05) * 4 * DETAIL)),
+      Math.round(height / 2 + shiftY * 0.3 + (still ? 0 : Math.cos(now * 0.04) * 4 * DETAIL)),
     );
     this.dust
       .setSize(width, height)
       .setTilePosition(
-        Math.round((still ? 0 : now * 2) - shiftX * 0.6),
-        Math.round((still ? 0 : -now * 4) - shiftY * 0.6),
+        Math.round((still ? 0 : now * 2 * DETAIL) - shiftX * 0.6),
+        Math.round((still ? 0 : -now * 4 * DETAIL) - shiftY * 0.6),
       );
     // The alarm swells once when it starts, then holds a steady low tint.
     const alarm = game.phase === 'running' && (game.danger || game.critical);
@@ -334,10 +346,10 @@ export class Scene extends Phaser.Scene {
     this.drawCore(game.core, danger ? 0.3 : 0);
     this.drawArrivals(game);
     // Inner particles draw over outer ones, so overlaps stay in order, and giants draw over
-    // them all. In a crowd only one particle shows per cell (three pixels, five in a dense
+    // them all. In a crowd only one particle shows per cell (four pixels, seven in a dense
     // one), so a heap reads as particles, not as a mass.
     const cells = new Set<number>(),
-      size = game.targets.length > 250 ? 5 : 3,
+      size = game.targets.length > 250 ? 7 : 4,
       shown = [...game.targets]
         .sort((p, q) => p.radius - q.radius)
         .filter((target) => {
@@ -360,7 +372,7 @@ export class Scene extends Phaser.Scene {
       drawEffect(this.fx, effect, clock, scale, this.paint, anchors);
     for (const { point, color: ink, alpha, radius } of this.contacts.values()) {
       this.fx.lineStyle(1 / scale, ink, alpha * 0.65);
-      this.fx.strokeCircle(point.x, point.y, radius / scale);
+      this.fx.strokeCircle(point.x, point.y, (radius * DETAIL) / scale);
     }
     this.drawTrail(game.angle, game.radius, surging ? 12 : 8, surging ? skillColors.surge : color);
     this.crowded = game.targets.length > (this.crowded ? CROWD_END : CROWD);
@@ -383,7 +395,7 @@ export class Scene extends Phaser.Scene {
   private drawShed(game: Game): void {
     const age = game.seconds - this.shed.at,
       text = (this.shedText ??= this.add
-        .bitmapText(0, 0, 'damage-low', '', 7)
+        .bitmapText(0, 0, 'damage-low', '', 14)
         .setOrigin(0.5, 1)
         .setDepth(1.8));
     const left = 0.9 - age;
@@ -392,7 +404,7 @@ export class Scene extends Phaser.Scene {
       return;
     }
     const core = this.screen(CENTER),
-      lift = Math.round(game.core * this.view.scale) + 4 + Math.round(age * 10);
+      lift = Math.round(game.core * this.view.scale) + 6 + Math.round(age * 15);
     text
       .setText(`-${Math.max(1, Math.round(this.shed.mass))}`)
       .setPosition(Math.round(core.x), Math.round(core.y) - lift)
@@ -424,7 +436,7 @@ export class Scene extends Phaser.Scene {
       drawAccretion(this.g, game.phaseTicks / game.rules.time.tickRate, scale);
     if (ending.success && ending.flash) {
       this.g.fillStyle(WHITE, ending.flash * 0.6);
-      this.g.fillCircle(CENTER.x, CENTER.y, 5 / scale);
+      this.g.fillCircle(CENTER.x, CENTER.y, (5 * DETAIL) / scale);
     }
   }
 
@@ -448,8 +460,8 @@ export class Scene extends Phaser.Scene {
   private reach(target: Target): number {
     const art = target.boss
       ? this.radii.bosses[bossFrames[target.boss]]
-      : this.radii.particles[particleFrames[target.particle] + OUTLINE_ROW];
-    return (art ?? 8) / this.view.scale;
+      : this.radii.particles[particleFrames[target.particle]];
+    return (art ?? 12) / this.view.scale;
   }
 
   private drawTarget(game: Game, target: Target, ending: EndingFrame | null, clock: number): void {
@@ -469,7 +481,7 @@ export class Scene extends Phaser.Scene {
     }
     if (ending?.hole && Math.hypot(p.x - CENTER.x, p.y - CENTER.y) <= ending.hole) return;
     const point = this.screen(p);
-    if (point.x < -20 || point.x > this.view.width + 20 || point.y < -20 || point.y > this.h + 20)
+    if (point.x < -30 || point.x > this.view.width + 30 || point.y < -30 || point.y > this.h + 30)
       return;
     if (!ending) this.drawBehavior(game, target, clock);
     const look = this.look(game, target, clock),
@@ -486,41 +498,53 @@ export class Scene extends Phaser.Scene {
           particleFrames[target.particle] + (far ? FAR_ROW : 0),
           look.rotation,
         );
-    if (!target.boss)
-      this.sprites.draw(
-        point,
-        'particles',
-        1,
-        alpha,
-        0.49,
-        particleFrames[target.particle] + OUTLINE_ROW,
-        look.rotation,
-      );
-    // A hit brightens the particle for a moment; dense particles under half health darken.
+    // A hit brightens the particle for a moment; a dense particle under half health shows a
+    // crack across it rather than darkening, which would read as distance.
     const hit = !ending && target.hitAt !== undefined && game.time - target.hitAt < 0.06;
     // The tau and the Z are dark by nature; a little added light keeps them off the sky.
     if (hit) sprite.setTint(0x404040).setTintMode(addTint);
     else if (target.boss === 'tau' || target.boss === 'z')
       sprite.setTint(0x262630).setTintMode(addTint);
-    else if (!ending && target.kind === 'dense' && target.hp < target.maxHp / 2)
-      sprite.setTint(0xa0a0a0);
     if (ending) return;
     // Marks and rings sit above the sprites, sized from how far the sprite reaches.
     const m = this.marks,
       reach = this.reach(target),
-      dot = 1 / scale;
+      dot = 1 / scale,
+      mark = 2 / scale;
+    // A struck particle keeps a little arc crawling over its edge for a moment after the bolt.
+    if (target.hitAt !== undefined && game.time - target.hitAt < 0.25) {
+      const turn = clock * 40 + target.id;
+      m.fillStyle(0xc6f7ff, 1);
+      for (let i = 0; i < 4; i++) {
+        const angle = turn + i * 0.45,
+          r = reach + (i % 2 ? dot : 0);
+        m.fillRect(p.x + Math.cos(angle) * r, p.y + Math.sin(angle) * r, dot, dot);
+      }
+    }
+    if (target.kind === 'dense' && target.hp < target.maxHp / 2) {
+      // A zigzag crack in from the upper right edge.
+      m.fillStyle(0x080a0e, 0.9);
+      for (const [x, y] of [
+        [3, -3],
+        [2, -2],
+        [2, -1],
+        [1, 0],
+        [0, 0],
+      ])
+        m.fillRect(p.x + x * dot, p.y + y * dot, dot, dot);
+    }
     if (target.marked) {
       m.fillStyle(skillColors.mark, 0.6 + 0.4 * Math.sin(clock * 14 + target.id));
-      m.fillRect(p.x + reach * 0.7, p.y - reach * 0.7 - dot, dot, dot);
+      m.fillRect(p.x + reach * 0.7, p.y - reach * 0.7 - mark, mark, mark);
     }
     // A particle the Higgs field holds carries one gold pixel, which cannot stack into rings.
     if (target.higgs) {
       m.fillStyle(GOLD, 0.9);
-      m.fillRect(p.x - reach * 0.7 - dot, p.y - reach * 0.7 - dot, dot, dot);
+      m.fillRect(p.x - reach * 0.7 - mark, p.y - reach * 0.7 - mark, mark, mark);
     }
     if (target.kind === 'boss') {
       m.lineStyle((target.final ? 2 : 1) * dot, RED, 0.55 + 0.35 * Math.sin(clock * 6));
-      m.strokeCircle(p.x, p.y, reach + 2 * dot);
+      m.strokeCircle(p.x, p.y, reach + 3 * dot);
     }
   }
 
@@ -559,7 +583,7 @@ export class Scene extends Phaser.Scene {
   // they do not read as stars.
   private drawArrivals(game: Game): void {
     const g = this.g,
-      pixel = 1 / this.view.scale,
+      pixel = DETAIL / this.view.scale,
       wave = game.spawner.warningWave;
     if (wave) {
       const elapsed = game.time - wave.time + game.rules.spawn.waveWarningSeconds,
@@ -650,7 +674,7 @@ export class Scene extends Phaser.Scene {
 
   // The one bright pixel left at the center.
   private drawPoint(alpha: number): void {
-    const s = 1.5 / this.view.scale;
+    const s = 2 / this.view.scale;
     this.g.fillStyle(WHITE, alpha);
     this.g.fillRect(CENTER.x - s, CENTER.y - s, 2 * s, 2 * s);
   }
@@ -721,12 +745,14 @@ export class Scene extends Phaser.Scene {
     this.edge.setTexture('edge');
   }
 
-  // A weapon beam on the canvas grid, one pixel at a time (Bresenham), in three fixed tones of
-  // the skill's color: a dark rim, the body and, for heavy beams, a pale core. Straight for
-  // plain shots and lances, jagged for chains, sparks and lightning; its shape jitters in four
-  // frames. Strength brightens it rather than widening it, and its far end thins to the body
-  // and dithers out, so a beam never stops on a flat cap. Pixels other beams already drew this
-  // frame are skipped, so crossing beams never add up.
+  // A weapon beam as pixel lightning on the canvas grid: a jagged path re-cut twenty times a
+  // second, a white-hot core one pixel wide inside a solid halo of the skill's color, with a
+  // fork or two off its bends and a white spark where it lands, so every shot crackles. Bends
+  // grow with the beam's length; lances (Pierce, Return) bend less and the orbit current not at
+  // all. A beam never dims: it stays solid, then cools to a thin trace of its halo color in a
+  // few broken pieces that shrink back toward the electron, then is gone; its far end cools
+  // the same way. Pixels other beams already drew this frame are
+  // skipped, so crossing beams never add up.
   private drawBeam(
     id: BeamId,
     from: Point,
@@ -741,56 +767,89 @@ export class Scene extends Phaser.Scene {
       dx = b.x - a.x,
       dy = b.y - a.y,
       length = Math.hypot(dx, dy),
-      level = Math.round(Math.min(1, alpha) * 4) / 4;
-    if (length < 1 || level <= 0) return;
+      level = Math.min(1, alpha);
+    if (length < 1 || level < 0.12) return;
     // A beam leaving next to one already drawn this frame on nearly the same line is that
     // beam: parallel shots of one volley draw as one.
-    const angle = Math.atan2(dy, dx);
+    const angle = Math.atan2(dy, dx),
+      near = 3 * DETAIL;
     if (
       this.beamLines.some(
         (l) =>
-          Math.abs(l.x - a.x) <= 3 &&
-          Math.abs(l.y - a.y) <= 3 &&
-          Math.abs(Math.sin(l.angle - angle)) * Math.min(l.length, length) < 4,
+          Math.abs(l.x - a.x) <= near &&
+          Math.abs(l.y - a.y) <= near &&
+          Math.abs(Math.sin(l.angle - angle)) * Math.min(l.length, length) < near,
       )
     )
       return;
+    // In a crowd only so many bolts draw at once, so the field never turns into a web.
+    if (this.crowded && this.beamLines.length >= 8) return;
     this.beamLines.push({ x: a.x, y: a.y, angle, length });
-    const jag = { strike: 3, chain: 2, spark: 1.5 }[id as string] ?? 0,
-      frame = Math.floor(Math.max(0, progress) * 12) % 4,
-      count = jag ? Math.max(2, Math.round(length / (id === 'strike' ? 8 : 11))) : 1,
+    // Every bolt bends at least four and a half pixels, however short; lances keep their own.
+    const lance = id === 'pierce' || id === 'return',
+      jag = Math.max(
+        id === 'trail' ? 0 : lance ? 2 : 4.5,
+        jags[id] * DETAIL * Math.min(2.5, Math.max(1, length / (20 * DETAIL))),
+      ),
+      frame = Math.floor(Math.max(0, progress) * 20),
       seed = Math.round(a.x * 7 + b.y * 13),
-      points: Point[] = [];
-    for (let i = 0; i <= count; i++) {
-      const t = i / count,
-        wobble =
-          i === 0 || i === count
-            ? 0
-            : jag * Math.sin((i + 1) * 12.9898 + frame * 78.233 + seed * 0.37) * 0.8;
-      points.push({
-        x: Math.round(a.x + dx * t - (dy / length) * wobble),
-        y: Math.round(a.y + dy * t + (dx / length) * wobble),
-      });
-    }
-    // The path's pixels in order.
-    const path: Point[] = [];
-    for (let i = 1; i < points.length; i++) {
-      let { x, y } = points[i - 1];
-      const { x: tx, y: ty } = points[i],
-        sx = x < tx ? 1 : -1,
-        sy = y < ty ? 1 : -1,
-        ax = Math.abs(tx - x),
-        ay = -Math.abs(ty - y);
-      let err = ax + ay;
-      for (;;) {
-        const last = path.at(-1);
-        if (!last || last.x !== x || last.y !== y) path.push({ x, y });
-        if (x === tx && y === ty) break;
-        const e2 = 2 * err;
-        if (e2 >= ay) [err, x] = [err + ay, x + sx];
-        if (e2 <= ax) [err, y] = [err + ax, y + sy];
+      // A repeatable random number per bend, frame and purpose.
+      noise = (i: number, k: number) => {
+        const v = Math.sin(i * 12.9898 + frame * 78.233 + seed * 0.37 + k * 4.1) * 43758.5453;
+        return v - Math.floor(v);
+      },
+      count = jag ? Math.max(3, Math.round(length / ((id === 'strike' ? 7 : 10) * DETAIL))) : 1,
+      bend = (from: Point, ux: number, uy: number, reach: number, steps: number, k: number) => {
+        const points: Point[] = [];
+        for (let i = 0; i <= steps; i++) {
+          // Bends sit unevenly along the line, so the zigzag never looks regular.
+          const t =
+              i === 0 || i === steps ? i / steps : (i + (noise(i, k + 3) - 0.5) * 0.6) / steps,
+            wobble = i === 0 || i === steps ? 0 : jag * (noise(i, k) * 2 - 1);
+          points.push({
+            x: Math.round(from.x + ux * reach * t - uy * wobble),
+            y: Math.round(from.y + uy * reach * t + ux * wobble),
+          });
+        }
+        return points;
+      },
+      ux = dx / length,
+      uy = dy / length,
+      points = bend(a, ux, uy, length, count, 0);
+    points[count] = { x: Math.round(b.x), y: Math.round(b.y) };
+    const trace = (points: Point[]) => {
+      const path: Point[] = [];
+      for (let i = 1; i < points.length; i++) {
+        let { x, y } = points[i - 1];
+        const { x: tx, y: ty } = points[i],
+          sx = x < tx ? 1 : -1,
+          sy = y < ty ? 1 : -1,
+          ax = Math.abs(tx - x),
+          ay = -Math.abs(ty - y);
+        let err = ax + ay;
+        for (;;) {
+          const last = path.at(-1);
+          if (!last || last.x !== x || last.y !== y) path.push({ x, y });
+          if (x === tx && y === ty) break;
+          const e2 = 2 * err;
+          if (e2 >= ay) [err, x] = [err + ay, x + sx];
+          if (e2 <= ax) [err, y] = [err + ax, y + sy];
+        }
       }
-    }
+      return path;
+    };
+    const path = trace(points),
+      // Forks leave from bends of the longer jagged beams and fade along their short reach.
+      forks: Point[][] = [];
+    if (id !== 'trail' && length > (lance ? 40 : 5) * DETAIL)
+      for (let f = 0; f < (lance ? 1 : id === 'strike' ? 3 : length > 30 * DETAIL ? 2 : 1); f++) {
+        const start = points[1 + Math.floor(noise(f, 7) * (count - 1))],
+          turn = (noise(f, 9) > 0.5 ? 1 : -1) * (0.45 + noise(f, 11) * 0.5),
+          reach = Math.min(length * 0.5, (6 + noise(f, 13) * 8) * DETAIL);
+        forks.push(
+          trace(bend(start, Math.cos(angle + turn), Math.sin(angle + turn), reach, 3, 20 + f)),
+        );
+      }
     const mix = (to: number, amount: number) => {
         const c = Phaser.Display.Color.Interpolate.ColorWithColor(
           Phaser.Display.Color.ValueToColor(color),
@@ -800,36 +859,75 @@ export class Scene extends Phaser.Scene {
         );
         return Phaser.Display.Color.GetColor(c.r, c.g, c.b);
       },
+      thick = id !== 'trail',
       heavy = strength >= 5 || id === 'strike',
-      rim = mix(0x000000, 55),
-      body = mix(WHITE, strength >= 3 || id === 'strike' ? 30 : 10),
-      core = mix(WHITE, 75),
+      // The halo is the skill's color a shade deeper, so the white core stands out of it.
+      halo = mix(0x000000, 25),
+      hot = mix(WHITE, 85),
+      // The second core pixel keeps the skill's colour, so bolts of different skills stay apart.
+      bright = mix(WHITE, 45),
+      // A bolt leaving beside another one this frame skips the wide root, so a volley does not
+      // knot into a white bundle at the electron.
+      bundled = this.beamLines.some(
+        (l) =>
+          l !== this.beamLines.at(-1) &&
+          Math.abs(l.x - a.x) <= near * 2 &&
+          Math.abs(l.y - a.y) <= near * 2,
+      ),
+      // A fading beam keeps every other stretch of the part of its path still lit.
+      broken = level < 0.3,
+      piece = 5 * DETAIL,
+      kept = (i: number) =>
+        !broken || (i < (path.length * level) / 0.3 && Math.floor(i / piece + frame) % 2 === 0),
       // The orbit current is drawn in short pieces that join, so only the others taper.
-      taper = id === 'trail' ? 0 : Math.min(14, Math.floor(path.length / 2)),
-      set = (x: number, y: number, tone: number, g: Phaser.GameObjects.Graphics, over = false) => {
+      taper = id === 'trail' ? 0 : Math.min(6, Math.floor(path.length / 5)),
+      set = (x: number, y: number, tone: number, g: Phaser.GameObjects.Graphics, over: boolean) => {
         const key = y * 8192 + x;
         if (this.beamCells.has(key) && !over) return;
         this.beamCells.add(key);
-        g.fillStyle(tone, level).fillRect(x, y, 1, 1);
-      };
+        g.fillStyle(tone, 1).fillRect(x, y, 1, 1);
+      },
+      around = [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ];
     path.forEach(({ x, y }, i) => {
       const left = path.length - 1 - i;
-      if (left < taper / 2 && (x + y) % 2) return;
-      set(x, y, body, this.beams);
-      if (heavy && left >= taper) set(x, y, core, this.beams, true);
+      if ((left < taper / 2 && (x + y) % 2) || !kept(i)) return;
+      const cooled = broken || left < taper;
+      set(x, y, cooled ? halo : hot, this.beams, true);
+      // The hot core is two pixels across, white and a pale skill colour, three for heavy strikes.
+      const sx = Math.abs(uy) > Math.abs(ux) ? 1 : 0,
+        sy = 1 - sx;
+      if (thick && !cooled) set(x + sx, y + sy, bright, this.beams, true);
+      if (heavy && !cooled) set(x - sx, y - sy, bright, this.beams, true);
+      if (!cooled) for (const [ox, oy] of around) set(x + ox, y + oy, halo, this.beamRims, false);
+      // Near the electron the halo is a pixel wider, so the bolt tapers from its root.
+      if (!cooled && !bundled && i < path.length / 3)
+        for (const [ox, oy] of around)
+          if ((x + y) % 2) set(x + ox * 2, y + oy * 2, halo, this.beamRims, false);
     });
-    // A fading beam drops its dark rim, so it never leaves a smudge over the sprites.
-    if (level >= 0.5)
-      path.forEach(({ x, y }, i) => {
-        if (path.length - 1 - i < taper) return;
-        for (const [ox, oy] of [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ])
-          set(x + ox, y + oy, rim, this.beamRims);
-      });
+    if (!broken)
+      for (const fork of forks)
+        fork.forEach(({ x, y }, i) => {
+          if (i > fork.length / 2 && (x + y) % 2) return;
+          set(x, y, i < fork.length / 3 ? hot : halo, this.beams, false);
+        });
+    // Where it lands, a white spark: a plus while fresh, its tips only as it goes; while fresh
+    // a white pixel flashes at its root too.
+    if (id !== 'trail' && level > 0.4) {
+      if (level > 0.75) set(Math.round(a.x), Math.round(a.y), WHITE, this.beams, true);
+      const ex = Math.round(b.x),
+        ey = Math.round(b.y),
+        tip = level > 0.75 ? 2 : 3;
+      set(ex, ey, WHITE, this.beams, true);
+      for (const [ox, oy] of around) {
+        if (level > 0.75) set(ex + ox, ey + oy, WHITE, this.beams, true);
+        set(ex + ox * tip, ey + oy * tip, halo, this.beams, true);
+      }
+    }
   }
 
   private drawTrail(
@@ -844,38 +942,45 @@ export class Scene extends Phaser.Scene {
       const r = radius + (spiral ? i * 0.65 : 0),
         p = orbit(angle - i * 0.035, r),
         q = orbit(angle - (i - 1) * 0.035, r);
+      // Solid tones stepping from the color down toward the sky, never translucent smears.
+      const step = Math.min(3, Math.floor((i / length) * 4)),
+        tone = Phaser.Display.Color.Interpolate.ColorWithColor(
+          Phaser.Display.Color.ValueToColor(color),
+          Phaser.Display.Color.ValueToColor(0x0a1018),
+          4,
+          step,
+        );
       this.g.lineStyle(
-        (1 + 2 * (1 - i / length)) / this.view.scale,
-        color,
-        0.65 * (1 - i / length) * alpha,
+        Math.max(1, 3 - step) / this.view.scale,
+        Phaser.Display.Color.GetColor(tone.r, tone.g, tone.b),
+        alpha,
       );
       this.g.lineBetween(p.x, p.y, q.x, q.y);
     }
   }
 
-  // The nucleus grows with the core mass inside a warm glow. The strip holds it 12 to 48
-  // art pixels wide in steps of two, drawn at the sprites' pixel size.
-  // In danger the glow pulses red, so the alarm also shows where the player is looking.
-  // The core's glow stays a halo (at most ten pixels past its edge); in a crowd a dark disc
-  // under it keeps it clear of the particles around it.
+  // The nucleus grows with the core mass. The strip holds it 18 to 72 art pixels wide in
+  // steps of two, drawn at the sprites' pixel size. It carries no glow of its own, so it stays
+  // a crisp object; in danger a red glow pulses around it, so the alarm also shows where the
+  // player is looking, and in a crowd a dark disc under it keeps it clear of the particles.
   private drawCore(radius: number, alarm = 0): void {
     const at = this.screen(CENTER),
       size = radius * 2 * this.view.scale,
-      frame = Math.max(0, Math.min(18, Math.round((size * 1.15) / 2) - 6));
-    if (this.crowded) this.sprites.draw(at, glowTexture(this, size + 14), 1, 0.7, 0.52).setTint(0);
-    this.sprites
-      .draw(at, glowTexture(this, Math.min(size * 1.5, size + 20)), 1, 0.35, 0.3)
-      .setTint(0xff7a6b)
-      .setBlendMode(ADD);
+      frame = Math.max(0, Math.min(27, Math.round((size * 1.15) / 2) - 9));
+    if (this.crowded)
+      this.sprites.draw(at, glowTexture(this, size + 14 * DETAIL), 1, 0.7, 0.52).setTint(0);
     if (alarm > 0)
       this.sprites
-        .draw(at, glowTexture(this, size * 1.1 + 6), 1, alarm, 0.31)
+        .draw(at, glowTexture(this, size * 1.1 + 6 * DETAIL), 1, alarm, 0.31)
         .setTint(RED)
         .setBlendMode(ADD);
     this.sprites.draw(at, 'core', 1, 1, 0.55, frame);
   }
 
-  // In a crowd a wider dark backing keeps the electron the clearest thing on screen.
+  // In a crowd a dark backing keeps the electron the clearest thing on screen; elsewhere only a
+  // tight light surrounds it. Charge always crawls off it, re-cut fifteen times a second: two
+  // short arcs leaving its body and curling around it at headings of their own, and
+  // now and then a longer kinked discharge, pale to its tip so it never blends into the orbit.
   private drawElectron(
     point: Point,
     alpha: number,
@@ -883,18 +988,65 @@ export class Scene extends Phaser.Scene {
     surging = false,
     crowded = false,
   ): void {
-    const at = this.screen(point);
+    const at = this.screen(point),
+      gold = surging || color === GOLD,
+      ink = surging ? GOLD : color;
+    if (crowded)
+      this.sprites.draw(at, glowTexture(this, 10 * DETAIL), 1, alpha, 1.85).setTint(0x000000);
     this.sprites
-      .draw(at, glowTexture(this, crowded ? 13 : 9), 1, alpha * (crowded ? 1 : 0.9), 1.85)
-      .setTint(0x000000);
-    this.sprites
-      .draw(at, glowTexture(this, 12), 1, alpha * 0.7, 1.9)
-      .setTint(surging ? GOLD : color)
+      .draw(at, glowTexture(this, 6 * DETAIL), 1, alpha * 0.6, 1.9)
+      .setTint(ink)
       .setBlendMode(ADD);
     // A gold orbit (the Higgs) wears the gold electron; any other colour tints the cyan one.
-    const gold = surging || color === GOLD,
-      sprite = this.sprites.draw(at, gold ? 'electronSurge' : 'electron', 1, alpha, 2);
+    const sprite = this.sprites.draw(at, gold ? 'electronSurge' : 'electron', 1, alpha, 2);
     if (color !== BLUE && !gold) sprite.setTint(color);
+    if (alpha < 0.5 || this.reducedMotion.matches) return;
+    const frame = Math.floor(this.frozenAt * 15),
+      noise = (n: number) => {
+        const v = Math.sin(frame * 91.7 + n * 12.9) * 43758.5453;
+        return v - Math.floor(v);
+      },
+      cx = Math.round(at.x),
+      cy = Math.round(at.y),
+      g = this.sparks;
+    const arcs = 2,
+      spark = surging ? 0xffecb0 : 0xc6f7ff;
+    for (let k = 0; k < arcs; k++) {
+      const from = noise(k + 1) * Math.PI * 2,
+        sweep = (0.6 + noise(k + 3) * 0.6) * (noise(k + 5) > 0.5 ? 1 : -1),
+        steps = Math.ceil(Math.abs(sweep) * 10);
+      // An arc that leaves the orb's lit body and curls outward around it, two pixels thick at
+      // its root.
+      for (let step = 0; step <= steps; step++) {
+        const angle = from + (sweep * step) / steps,
+          r = 4.5 + (5 * step) / steps + (noise(k * 7 + step) > 0.7 ? 1 : 0),
+          root = step < steps / 3;
+        g.fillStyle(root ? spark : ink, 1).fillRect(
+          cx + Math.round(Math.cos(angle) * r),
+          cy + Math.round(Math.sin(angle) * r),
+          root ? 2 : 1,
+          root ? 2 : 1,
+        );
+      }
+    }
+    if (noise(9) < 0.5) {
+      const heading = noise(10) * Math.PI * 2,
+        length = 8 + Math.floor(noise(11) * 7);
+      let x = cx + Math.round(Math.cos(heading) * 4.5),
+        y = cy + Math.round(Math.sin(heading) * 4.5),
+        side = noise(12) > 0.5 ? 1 : -1;
+      // One step at a time along the heading, with a sideways kink every few steps.
+      for (let step = 0; step < length; step++) {
+        const kink = step % 3 === 2;
+        if (kink) side = -side;
+        const turn = heading + (kink ? side * 1.2 : 0);
+        x += Math.round(Math.cos(turn));
+        y += Math.round(Math.sin(turn));
+        // Two pixels thick at the root, one at the tip.
+        const root = step < length / 2;
+        g.fillStyle(spark, 1).fillRect(x, y, root ? 2 : 1, root ? 2 : 1);
+      }
+    }
   }
 
   private screen(point: Point): Point {
@@ -904,11 +1056,11 @@ export class Scene extends Phaser.Scene {
 
   private paint: Painter = {
     // Effect sprites blend normally in their own colour, so overlapping pops never add up to
-    // white; only one kill pop shows per 16-pixel cell.
+    // white; only one kill pop shows per 24-pixel cell.
     sprite: (id, point, progress, color, alpha, pop) => {
       const at = this.screen(point);
       if (pop) {
-        const cell = `${Math.floor(at.x / 16)},${Math.floor(at.y / 16)}`;
+        const cell = `${Math.floor(at.x / 24)},${Math.floor(at.y / 24)}`;
         if (this.pops.has(cell)) return;
         this.pops.add(cell);
       }
@@ -929,7 +1081,7 @@ export class Scene extends Phaser.Scene {
     },
     glow: (point, color, alpha, size) => {
       this.fxSprites
-        .draw(this.screen(point), glowTexture(this, size / 2), 1, alpha, 1.4)
+        .draw(this.screen(point), glowTexture(this, (size * DETAIL) / 2), 1, alpha, 1.4)
         .setTint(color)
         .setBlendMode(ADD);
     },
