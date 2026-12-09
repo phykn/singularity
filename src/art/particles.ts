@@ -24,8 +24,7 @@ function ball(dx: number, dy: number, radius: number): string {
 const sphere = (diameter: number) => draw((dx, dy) => ball(dx, dy, diameter / 2), 12);
 
 // The player's electron: a white-hot orb, its middle burning white through a cyan body, in a
-// dark one-pixel outline, so it stays the brightest, cleanest point on the field. The crackle
-// around it is drawn live.
+// dark one-pixel outline, so it stays the brightest, cleanest point on the field.
 const electron = draw((dx, dy) => {
   const distance = Math.hypot(dx, dy);
   if (distance <= 1.6) return '4';

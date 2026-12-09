@@ -77,7 +77,6 @@ export class Scene extends Phaser.Scene {
   private flat!: Phaser.GameObjects.Graphics;
   private beams!: Phaser.GameObjects.Graphics;
   private beamRims!: Phaser.GameObjects.Graphics;
-  private sparks!: Phaser.GameObjects.Graphics;
   // Canvas pixels beams have drawn this frame.
   private beamCells = new Set<number>();
   private beamLines: { x: number; y: number; angle: number; length: number }[] = [];
@@ -163,7 +162,6 @@ export class Scene extends Phaser.Scene {
     this.beams = this.add.graphics().setDepth(1);
     this.beamRims = this.add.graphics().setDepth(0.99);
     this.gate = this.add.graphics().setDepth(1.95);
-    this.sparks = this.add.graphics().setDepth(2.01);
     this.vignette = this.add.image(0, 0, '__WHITE').setOrigin(0).setDepth(-1);
     this.edge = this.add.image(0, 0, '__WHITE').setOrigin(0).setDepth(-1).setBlendMode(ADD);
     this.overlay = this.add.graphics().setDepth(4).setBlendMode(ADD);
@@ -186,7 +184,6 @@ export class Scene extends Phaser.Scene {
     this.flat.clear();
     this.beams.clear();
     this.beamRims.clear();
-    this.sparks.clear();
     this.beamCells.clear();
     this.beamLines.length = 0;
     this.gate.clear();
@@ -978,9 +975,7 @@ export class Scene extends Phaser.Scene {
   }
 
   // In a crowd a dark backing keeps the electron the clearest thing on screen; elsewhere only a
-  // tight light surrounds it. Charge always crawls off it, re-cut fifteen times a second: two
-  // short arcs leaving its body and curling around it at headings of their own, and
-  // now and then a longer kinked discharge, pale to its tip so it never blends into the orbit.
+  // tight light surrounds it.
   private drawElectron(
     point: Point,
     alpha: number,
@@ -1000,53 +995,6 @@ export class Scene extends Phaser.Scene {
     // A gold orbit (the Higgs) wears the gold electron; any other colour tints the cyan one.
     const sprite = this.sprites.draw(at, gold ? 'electronSurge' : 'electron', 1, alpha, 2);
     if (color !== BLUE && !gold) sprite.setTint(color);
-    if (alpha < 0.5 || this.reducedMotion.matches) return;
-    const frame = Math.floor(this.frozenAt * 15),
-      noise = (n: number) => {
-        const v = Math.sin(frame * 91.7 + n * 12.9) * 43758.5453;
-        return v - Math.floor(v);
-      },
-      cx = Math.round(at.x),
-      cy = Math.round(at.y),
-      g = this.sparks;
-    const arcs = 2,
-      spark = surging ? 0xffecb0 : 0xc6f7ff;
-    for (let k = 0; k < arcs; k++) {
-      const from = noise(k + 1) * Math.PI * 2,
-        sweep = (0.6 + noise(k + 3) * 0.6) * (noise(k + 5) > 0.5 ? 1 : -1),
-        steps = Math.ceil(Math.abs(sweep) * 10);
-      // An arc that leaves the orb's lit body and curls outward around it, two pixels thick at
-      // its root.
-      for (let step = 0; step <= steps; step++) {
-        const angle = from + (sweep * step) / steps,
-          r = 4.5 + (5 * step) / steps + (noise(k * 7 + step) > 0.7 ? 1 : 0),
-          root = step < steps / 3;
-        g.fillStyle(root ? spark : ink, 1).fillRect(
-          cx + Math.round(Math.cos(angle) * r),
-          cy + Math.round(Math.sin(angle) * r),
-          root ? 2 : 1,
-          root ? 2 : 1,
-        );
-      }
-    }
-    if (noise(9) < 0.5) {
-      const heading = noise(10) * Math.PI * 2,
-        length = 8 + Math.floor(noise(11) * 7);
-      let x = cx + Math.round(Math.cos(heading) * 4.5),
-        y = cy + Math.round(Math.sin(heading) * 4.5),
-        side = noise(12) > 0.5 ? 1 : -1;
-      // One step at a time along the heading, with a sideways kink every few steps.
-      for (let step = 0; step < length; step++) {
-        const kink = step % 3 === 2;
-        if (kink) side = -side;
-        const turn = heading + (kink ? side * 1.2 : 0);
-        x += Math.round(Math.cos(turn));
-        y += Math.round(Math.sin(turn));
-        // Two pixels thick at the root, one at the tip.
-        const root = step < length / 2;
-        g.fillStyle(spark, 1).fillRect(x, y, root ? 2 : 1, root ? 2 : 1);
-      }
-    }
   }
 
   private screen(point: Point): Point {
