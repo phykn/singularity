@@ -2,7 +2,7 @@ import type { Game } from './Game.ts';
 import { CENTER } from './geometry.ts';
 import type { Random } from './random.ts';
 import { isPact, isSkill, isStat, pactIds, rarityIds, skillIds, statIds } from './rules.ts';
-import type { PactId, Rarity, Rules, SkillId, UpgradeId } from './rules.ts';
+import type { PactId, Rarity, Rules, SkillId, StatId, UpgradeId } from './rules.ts';
 import { rangeScale, skillValues } from './skills.ts';
 import type { Boosts, Ranks, Rarities, SkillValues } from './skills.ts';
 import type { Card, Choice, Selection } from './types.ts';
@@ -30,23 +30,14 @@ function levelForXp(xp: number, cfg: Rules): number {
   return 1 + table.length + extra;
 }
 
-export const evolutionChance = (luck: number, cfg: Rules) => {
-  const e = cfg.growth.evolution;
-  return Math.min(e.maxChance, e.chance + e.luckChance * luck);
-};
 export const recoveryMass = (rarity: Rarity, cfg: Rules) =>
   Math.round(cfg.growth.recovery.mass * cfg.growth.rarity[rarity].scale);
 
-// Luck moves chance from common to the higher rarities in proportion to their own chances.
-function rollRarity(roll: number, luck: number, cfg: Rules): Rarity {
-  const r = cfg.growth.rarity,
-    shift = Math.min(r.common.chance, cfg.growth.luck.rarityShift * luck);
+function rollRarity(roll: number, cfg: Rules): Rarity {
+  const r = cfg.growth.rarity;
   let total = 0;
   for (const id of rarityIds) {
-    total +=
-      id === 'common'
-        ? r.common.chance - shift
-        : r[id].chance * (1 + shift / (100 - r.common.chance));
+    total += r[id].chance;
     if (roll * 100 < total) return id;
   }
   return 'legendary';
@@ -57,11 +48,18 @@ function rollRarity(roll: number, luck: number, cfg: Rules): Rarity {
 export class Growth {
   xp = 0;
   ranks = Object.fromEntries(skillIds.map((id) => [id, 0])) as Ranks;
-  boosts: Boosts = { power: 0, rate: 0, range: 0, crit: 0, luck: 0 };
+  boosts: Boosts = { power: 0, rate: 0, range: 0, crit: 0 };
   // The rarity a skill was first taken at; it keeps it for the run.
   rarities: Rarities = {};
   evolved: Partial<Record<SkillId, boolean>> = {};
   pacts: Partial<Record<PactId, boolean>> = {};
+  // Pact offers made so far; one is due per fallen giant and per last stand.
+  private pactOffers = 0;
+  // Last stands reached (the critical breach, the Higgs): each brings one choice of its own.
+  private stands = 0;
+  // Choices a fall into danger brought, and when the next may come.
+  private rescues = 0;
+  private nextRescue = 0;
   values!: SkillValues;
   choice: Choice | null = null;
   selections: Selection[] = [];
@@ -146,6 +144,7 @@ export class Growth {
       cards.find((card) => card.id === 'recover' && g.danger) ??
       cards.find((card) => card.evolve) ??
       cards.find((card) => isPact(card.id)) ??
+      cards.find((card) => isSkill(card.id) && !this.ranks[card.id as SkillId]) ??
       cards.find(
         ({ id }) =>
           (id === 'power' || id === 'rate') && this.boosts[id] < g.rules.growth.autoStatRank,
@@ -160,21 +159,38 @@ export class Growth {
   // Puts cards on offer while a level is unspent.
   open(): void {
     const g = this.game;
-    if (g.phase !== 'running' || this.choice || this.selections.length >= this.level - 1) return;
-    const number = this.selections.length + 1;
+    if (
+      g.phase !== 'running' ||
+      this.choice ||
+      this.selections.length >= this.level - 1 + this.stands + this.rescues
+    )
+      return;
+    const number = this.selections.length + 1,
+      evolution = this.evolutionOffer();
+    // Every second level raises the lowest stat at once, without pausing, unless it brings
+    // something to decide: an evolution, a pact, or danger.
+    if (number % 2 === 0 && !evolution && !g.danger && !this.pactDue) {
+      const [stat] = this.eligible()
+        .filter(isStat)
+        .sort((a, b) => this.boosts[a] - this.boosts[b]);
+      if (stat) {
+        const card: Card = { id: stat, rarity: 'common' };
+        this.choice = { cards: [card], number };
+        return this.take(card);
+      }
+    }
     // Stats are always common; a skill keeps the rarity it was first taken at.
     const offered = this.offer(number).map((id): Card => {
-      const rolled = rollRarity(this.rarity.next(), this.boosts.luck, g.rules);
+      const rolled = rollRarity(this.rarity.next(), g.rules);
       return {
         id,
         rarity: isStat(id) ? 'common' : ((isSkill(id) ? this.rarities[id] : undefined) ?? rolled),
       };
     });
-    const evolution = this.evolutionOffer(),
-      evolutions: Card[] = evolution
-        ? [{ id: evolution, rarity: this.rarities[evolution] ?? 'common', evolve: true }]
-        : [];
-    const pact = !evolution && !g.danger ? this.pactOffer(number) : undefined;
+    const evolutions: Card[] = evolution
+      ? [{ id: evolution, rarity: this.rarities[evolution] ?? 'common', evolve: true }]
+      : [];
+    const pact = !evolution && !g.danger ? this.pactOffer() : undefined;
     if (pact) offered[offered.length - 1] = { id: pact, rarity: 'common' };
     // In danger the recovery card stays first; an evolution takes the next place.
     const lead = offered[0]?.id === 'recover' ? offered.slice(0, 1) : [],
@@ -182,19 +198,47 @@ export class Growth {
         0,
         g.rules.growth.choiceCount,
       );
+    // With nothing left to build, a level raises the lowest stat without pausing.
+    if (cards.every((card) => isStat(card.id))) {
+      const [card] = [...cards].sort(
+        (a, b) => this.boosts[a.id as StatId] - this.boosts[b.id as StatId],
+      );
+      this.choice = { cards: [card], number };
+      return this.take(card);
+    }
     this.choice = { cards, number };
     g.log('cards', { number, cards });
+  }
+
+  // The critical breach and the Higgs each bring a choice at once, with a pact on it when one
+  // is open, so the run's last decisions fall where it is decided.
+  stand(): void {
+    this.stands++;
+    this.open();
+  }
+
+  // The orbit falling into danger with mass to shed brings a choice led by Mass Release, at
+  // most once every `rescueSeconds`, so a collapse always gets an answer.
+  rescue(): void {
+    const g = this.game;
+    if (!g.danger || !this.recoverable || this.choice || g.time < this.nextRescue) return;
+    this.nextRescue = g.time + g.rules.growth.recovery.rescueSeconds;
+    this.rescues++;
+    this.open();
   }
 
   private eligible(): UpgradeId[] {
     const max = this.game.rules.growth.maxRank,
       open = this.ownedSkills.length < this.skillSlots,
       skills = skillIds.filter((id) => this.ranks[id] < max && (this.ranks[id] > 0 || open));
-    return [...skills, ...statIds, ...(this.recoverable ? ['recover' as const] : [])];
+    // Crit stops being offered once its chance is capped.
+    const cfg = this.game.rules.combat.crit,
+      stats = statIds.filter((id) => id !== 'crit' || cfg.perRank * this.boosts.crit < cfg.max);
+    return [...skills, ...stats, ...(this.recoverable ? ['recover' as const] : [])];
   }
 
-  // The first offer is skills only; later ones alternate skill-led and stat-led,
-  // and mass release leads whenever the orbit is in danger.
+  // The first offer is skills only; later ones lead with a skill (mass release whenever the
+  // orbit is in danger) and carry a stat only when nothing else is left.
   private offer(number: number): UpgradeId[] {
     const { ranks, boosts } = this,
       count = this.game.rules.growth.choiceCount,
@@ -210,44 +254,49 @@ export class Growth {
       fresh = skills.find((id) => ranks[id] === 0),
       skill = this.ownedSkills.length < 2 ? (fresh ?? existing[0]) : (existing[0] ?? fresh),
       stat = statIds.filter((id) => pool.includes(id)).sort((a, b) => boosts[a] - boosts[b])[0];
-    const lead =
-      this.game.danger && this.recoverable
-        ? 'recover'
-        : number % 2
-          ? (skill ?? stat)
-          : (stat ?? skill);
+    const lead = this.game.danger && this.recoverable ? 'recover' : (skill ?? stat);
     const cards: UpgradeId[] = [lead];
-    const add = (id: UpgradeId | undefined) => {
-      if (id && !cards.includes(id) && cards.length < count) cards.push(id);
+    const add = (id: UpgradeId | undefined, stats = false) => {
+      if (!id || cards.includes(id) || cards.length >= count || (isStat(id) && !stats)) return;
+      cards.push(id);
     };
-    add(isSkill(lead) ? pool.find((id) => !isSkill(id)) : (existing[0] ?? fresh));
+    // While a slot is open, two new skills are on offer.
+    if (this.ownedSkills.length < this.skillSlots && this.ownedSkills.length >= 2)
+      skills.filter((id) => ranks[id] === 0).forEach((id) => add(id));
     if (!cards.some((id) => isSkill(id) && ranks[id] > 0)) add(existing[0]);
-    pool.forEach(add);
+    pool.forEach((id) => add(id));
+    pool.forEach((id) => add(id, true));
     return cards;
   }
 
-  // While a rank-5 skill is unevolved, each offer may carry its evolution; luck raises
-  // the chance up to its maximum, and no run of misses forces one.
+  // While a rank-5 skill is unevolved, each offer may carry its evolution at a fixed chance;
+  // no run of misses forces one.
   private evolutionOffer(): SkillId | undefined {
     const cfg = this.game.rules,
       ready = this.ownedSkills.filter(
         (id) => this.ranks[id] >= cfg.growth.maxRank && !this.evolved[id],
       );
-    if (!ready.length || this.cards.next() >= evolutionChance(this.boosts.luck, cfg))
-      return undefined;
+    if (!ready.length || this.cards.next() >= cfg.growth.evolution.chance) return undefined;
     return ready[Math.floor(this.cards.next() * ready.length)];
   }
 
-  private pactOffer(number: number): PactId | undefined {
+  // Each fallen giant brings one pact offer, on the next choice that has room for it.
+  // A pact is due once per fallen giant and last stand, while one can still be signed.
+  private get pactDue(): boolean {
     const cfg = this.game.rules.growth.pacts;
-    if (
-      number % cfg.interval ||
-      this.ownedSkills.length < cfg.minSkills ||
-      this.pactCount >= cfg.max
-    )
-      return undefined;
+    return (
+      this.pactOffers < this.game.giants.down + this.stands &&
+      this.ownedSkills.length >= cfg.minSkills &&
+      this.pactCount < cfg.max &&
+      pactIds.some((id) => !this.pacts[id])
+    );
+  }
+
+  private pactOffer(): PactId | undefined {
+    if (!this.pactDue) return undefined;
     const open = pactIds.filter((id) => !this.pacts[id]);
-    return open.length ? open[Math.floor(this.cards.next() * open.length)] : undefined;
+    this.pactOffers++;
+    return open[Math.floor(this.cards.next() * open.length)];
   }
 
   // Applies a card that `canUpgrade` accepted, then offers the next unspent level.

@@ -99,6 +99,7 @@ export class Giants {
       this.higgsEntered = true;
       this.add(g.rules.higgs, 'higgs', 'final-boss');
       g.log('charged', { time: g.time });
+      g.growth.stand();
     }
   }
 
@@ -156,8 +157,11 @@ export class Giants {
     return 'behavior' in giant ? giant.behavior : {};
   }
 
+  // A staggered giant stands still with its guard down.
   phase(target: Target, offset = 0) {
     if (!target.boss) return undefined;
+    if ((target.staggered ?? -1) > this.game.time + offset)
+      return { speed: 0, charging: false, dashing: false, warning: false, immune: false };
     return bossPhase(target.boss, this.game.time + offset - target.born, this.behavior(target));
   }
 
@@ -257,6 +261,9 @@ export class Giants {
       g.log('final-boss-down', { id: boss.id });
       return;
     }
+    // A fallen giant takes some of the core's mass with it.
+    const cfg = g.rules.bosses.find((b) => b.kind === boss.boss);
+    if (cfg?.shed) g.log('shed', { mass: g.releaseMass(cfg.shed), streak: 0 });
     const slots = g.growth.skillSlots;
     this.down++;
     this.announce(g.growth.skillSlots > slots ? 'slot-open' : 'boss-down', boss.boss);

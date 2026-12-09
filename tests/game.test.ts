@@ -7,8 +7,8 @@ import { rules } from '../src/game/rules.ts';
 import { finish, fixture, logged, session, target, tickRate } from './helpers.ts';
 
 test('a seeded run to its loss logs the same events twice and again from its record', () => {
-  const first = finish(new Game(1)),
-    second = finish(new Game(1));
+  const first = finish(new Game(2)),
+    second = finish(new Game(2));
   assert.equal(first.result?.outcome, 'collapse-failure');
   assert.deepEqual(second.events, first.events);
   const replayed = replay(first.record);
@@ -19,7 +19,7 @@ test('a seeded run to its loss logs the same events twice and again from its rec
 });
 
 test('a clear continued beyond and quit replays to the same endless result', () => {
-  const g = finish(new Game(5)); // seed 5 clears on automatic picks
+  const g = finish(new Game(13)); // seed 13 clears on automatic picks
   assert.equal(g.result?.outcome, 'success');
   assert.equal(g.continueBeyond(), true);
   g.run(30 * tickRate);
@@ -93,4 +93,31 @@ test('five kills in one tick pop in turn as taps and all at once as a burst', ()
   const fork = fixture({ multi: 4 }, row(1, 160));
   fork.combat.fireBasic();
   assert.deepEqual(delays(fork), [0, 0, 0, 0, 0]);
+});
+
+test('beat rounds in a row shed more mass and strike harder; a missed beat lowers the streak a step', () => {
+  const g = fixture(),
+    cfg = rules.combat.resonance,
+    round = () => {
+      for (const beat of [1, 2, 3] as const) {
+        g.run(1);
+        g.resonate(beat);
+      }
+    };
+  g.mass = 50;
+  const sheds: number[] = [];
+  for (let i = 0; i < cfg.maxStreak + 1; i++) {
+    const before = g.mass;
+    round();
+    sheds.push(before - g.mass);
+  }
+  assert.deepEqual(
+    sheds,
+    sheds.map((_, i) => cfg.finishMass + cfg.streakMass * (Math.min(i + 1, cfg.maxStreak) - 1)),
+  );
+  assert.equal(g.streak, cfg.maxStreak);
+  assert.deepEqual(logged(g, 'shed').at(-1)?.data, { mass: sheds.at(-1), streak: cfg.maxStreak });
+  g.run(1);
+  g.resonate(0);
+  assert.equal(g.streak, cfg.maxStreak - 1);
 });

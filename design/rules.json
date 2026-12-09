@@ -18,14 +18,14 @@
     "coreGrowth": 0.08,
     "coreGrowthMax": 24,
     "electronRadius": 4,
-    "dangerMargin": 24,
+    "dangerMargin": 36,
     "autoPactMargin": 60,
     "range": 92,
     "spawnRadius": 170
   },
   "spawn": {
     "introBatches": 3,
-    "introBatchSize": 8,
+    "introBatchSize": 5,
     "smallBatchSize": 10,
     "denseBatchSize": 2,
     "denseSpacing": 0.46,
@@ -59,8 +59,8 @@
         "small": 2,
         "dense": 12
       },
-      "batchScale": 0.5,
-      "spawnSeconds": 3,
+      "batchScale": 0.9,
+      "spawnSeconds": 2.4,
       "wave": 0,
       "smallChance": 0.9,
       "shares": {
@@ -75,12 +75,12 @@
       }
     },
     {
-      "start": 180,
+      "start": 115,
       "hp": {
-        "small": 3,
-        "dense": 20
+        "small": 5,
+        "dense": 45
       },
-      "batchScale": 0.9,
+      "batchScale": 1.3,
       "spawnSeconds": 2.7,
       "wave": 1,
       "smallChance": 0.6,
@@ -96,10 +96,10 @@
       }
     },
     {
-      "start": 420,
+      "start": 220,
       "hp": {
-        "small": 16,
-        "dense": 117
+        "small": 26,
+        "dense": 189
       },
       "batchScale": 2.6,
       "spawnSeconds": 1.4,
@@ -117,12 +117,12 @@
       }
     },
     {
-      "start": 660,
+      "start": 515,
       "hp": {
-        "small": 88,
-        "dense": 680
+        "small": 168,
+        "dense": 1305
       },
-      "batchScale": 5.5,
+      "batchScale": 6.5,
       "spawnSeconds": 1.2,
       "wave": 2,
       "smallChance": 0.2,
@@ -138,10 +138,10 @@
       }
     },
     {
-      "start": 900,
+      "start": 700,
       "hp": {
-        "small": 480,
-        "dense": 4000
+        "small": 686,
+        "dense": 5719
       },
       "batchScale": 8,
       "spawnSeconds": 1,
@@ -169,7 +169,7 @@
     "muonProbability": 0.4,
     "neutronProbability": 0.75,
     "recoverySpawnScale": 1.8,
-    "waveRepeatSeconds": 90,
+    "waveRepeatSeconds": 70,
     "waveScale": 5
   },
   "particles": {
@@ -242,43 +242,44 @@
     "minCount": 4,
     "previewSeconds": 0.8,
     "line": {
-      "debut": 90,
-      "spacing": 9
+      "debut": 30,
+      "spacing": 12
     },
     "clump": {
-      "debut": 180,
-      "radius": 16,
+      "debut": 50,
+      "radius": 20,
       "speed": 0.85
     },
     "arrow": {
-      "debut": 270,
-      "step": 8,
+      "debut": 110,
+      "step": 11,
       "spread": 0.05
     },
     "star": {
-      "debut": 360,
-      "spacing": 9
+      "debut": 280,
+      "spacing": 12
     },
     "ring": {
-      "debut": 480,
+      "debut": 375,
       "scale": 0.8
     },
     "spiral": {
-      "debut": 600,
+      "debut": 470,
       "turns": 1,
-      "step": 4
+      "step": 6
     },
     "pincer": {
-      "debut": 960
+      "debut": 560
     }
   },
   "bosses": [
     {
       "kind": "gluon",
-      "time": 270,
-      "hp": 350,
+      "time": 165,
+      "hp": 1600,
       "xp": 250,
-      "mass": 10,
+      "mass": 20,
+      "shed": 10,
       "speed": 3.5,
       "turn": 0.06,
       "size": 14,
@@ -293,11 +294,12 @@
     },
     {
       "kind": "w",
-      "time": 405,
-      "hp": 1260,
+      "time": 315,
+      "hp": 5670,
       "xp": 400,
-      "mass": 20,
-      "speed": 3.5,
+      "mass": 30,
+      "shed": 15,
+      "speed": 3.0,
       "turn": 0.06,
       "size": 14,
       "feedSeconds": 6,
@@ -311,11 +313,12 @@
     },
     {
       "kind": "z",
-      "time": 525,
-      "hp": 2800,
+      "time": 410,
+      "hp": 8000,
       "xp": 600,
       "mass": 30,
-      "speed": 3.5,
+      "shed": 15,
+      "speed": 3.0,
       "turn": 0.06,
       "size": 14,
       "feedSeconds": 6,
@@ -329,11 +332,12 @@
     },
     {
       "kind": "tau",
-      "time": 630,
-      "hp": 4000,
+      "time": 490,
+      "hp": 15000,
       "xp": 800,
       "mass": 35,
-      "speed": 3.5,
+      "shed": 20,
+      "speed": 3.0,
       "turn": 0.06,
       "size": 14,
       "feedSeconds": 6,
@@ -349,25 +353,26 @@
     },
     {
       "kind": "top",
-      "time": 735,
-      "hp": 7000,
+      "time": 560,
+      "hp": 24000,
       "xp": 1000,
       "mass": 40,
+      "shed": 20,
       "speed": 3.5,
       "turn": 0.06,
       "size": 14,
       "feedSeconds": 6,
       "summonFractions": [0.66, 0.33],
-      "summonCount": 20,
+      "summonCount": 8,
       "behavior": {
         "speed": 0.6
       }
     }
   ],
   "higgs": {
-    "time": 930,
-    "hp": 22400,
-    "speed": 2.5,
+    "time": 700,
+    "hp": 669804,
+    "speed": 2.0,
     "turn": 0.06,
     "size": 18,
     "feedSeconds": 6,
@@ -383,23 +388,23 @@
     }
   },
   "critical": {
-    "time": 840,
+    "time": 615,
     "pull": 12,
-    "spawnScale": 0.65,
-    "hpScale": 1.15,
+    "spawnScale": 0.5,
+    "hpScale": 1.8,
     "speedScale": 1.02,
-    "xpScale": 0.45
+    "xpScale": 0.8
   },
   "growth": {
     "levelXp": [
-      9, 56, 139, 251, 396, 581, 805, 1069, 1373, 1952, 2591, 3290, 4049, 4867, 5746, 6685, 7684,
-      8743, 9862, 11041, 12280, 13520, 14820, 16180, 17600
+      20, 90, 180, 290, 420, 570, 740, 930, 1150, 1581, 2099, 2665, 3281, 3943, 4656, 5416, 6225,
+      7083, 7990, 8946, 9949, 10954, 12008, 13110, 14261
     ],
     "levelXpStep": 60,
     "choiceCount": 3,
     "maxRank": 5,
     "skillSlots": 4,
-    "slotKills": [2],
+    "slotKills": [1, 3],
     "autoStatRank": 3,
     "rarity": {
       "common": {
@@ -423,41 +428,45 @@
         "extra": 1
       }
     },
-    "luck": {
-      "rarityShift": 4
-    },
     "evolution": {
-      "chance": 0.01,
-      "luckChance": 0.002,
-      "maxChance": 0.02
+      "chance": 0.01
     },
     "pacts": {
-      "interval": 5,
       "minSkills": 2,
-      "max": 3
+      "max": 5
     },
     "recovery": {
       "mass": 50,
-      "minMass": 30
+      "minMass": 30,
+      "rescueSeconds": 30
     }
   },
   "combat": {
     "baseDamage": 10,
-    "powerBonus": 6,
-    "powerFalloff": 8,
-    "rangeBonus": 0.8,
+    "powerBonus": 7,
+    "powerFalloff": 14,
+    "rangeBonus": 1.1,
+    "massDamage": 0.006,
     "rangeFalloff": 5,
     "attackSeconds": 0.37,
     "ratePerRank": 0.35,
     "crit": {
-      "perRank": 0.08,
-      "max": 0.5,
-      "multiplier": 2
+      "perRank": 0.12,
+      "max": 0.6,
+      "multiplier": 2.5
     },
     "resonance": {
       "beatDamage": 0.15,
-      "finishDamage": 0.2,
-      "finishMass": 1
+      "beatTargets": 2,
+      "finishDamage": 0.8,
+      "finishMass": 1,
+      "streakDamage": 0.04,
+      "streakMass": 0,
+      "maxStreak": 8,
+      "fieldShare": 0.006,
+      "fieldStreak": 0.004,
+      "giantShare": 0.002,
+      "staggerSeconds": 2
     },
     "pops": {
       "tap": {
@@ -488,7 +497,7 @@
       "pop": "tap",
       "hits": [1, 2, 3, 4, 5, 6],
       "delaySeconds": 0.12,
-      "damage": 0.45,
+      "damage": 0.34,
       "evolution": {
         "maxExtra": 6
       }
@@ -526,7 +535,7 @@
       "pop": "domino",
       "radii": [0, 50, 64, 78, 92, 106],
       "targets": [0, 2, 3, 4, 5, 6],
-      "damage": [0, 0.9, 1.05, 1.2, 1.35, 1.5],
+      "damage": [0.0, 1.35, 1.57, 1.8, 2.03, 2.25],
       "evolution": {
         "depth": 4
       }
@@ -556,7 +565,7 @@
       "ranges": [0, 42, 45, 48, 51, 54],
       "orbitRadius": 22,
       "angularSpeed": 2.8,
-      "damage": 1.2,
+      "damage": 1.38,
       "periodSeconds": 0.85,
       "evolution": {
         "ringDamage": 0.45,
@@ -566,7 +575,7 @@
     "charge": {
       "pop": "release",
       "threshold": [0, 2.4, 2.2, 2, 1.8, 1.6],
-      "damage": [0, 2.1, 2.6, 3.1, 3.6, 4.1],
+      "damage": [0.0, 1.78, 2.21, 2.63, 3.06, 3.48],
       "evolution": {
         "ringRadius": 70,
         "damage": 0.6
@@ -574,9 +583,9 @@
     },
     "surge": {
       "pop": "release",
-      "kills": [0, 6, 6, 5, 5, 4],
+      "kills": [0, 5, 5, 4, 4, 3],
       "duration": [0, 1.1, 1.25, 1.4, 1.55, 1.7],
-      "damage": 0.65,
+      "damage": 0.85,
       "tickSeconds": 0.18,
       "windowSeconds": 3,
       "hitCharge": 0.18,
@@ -588,7 +597,7 @@
     },
     "return": {
       "pop": "sweep",
-      "damage": [0, 0.45, 0.55, 0.65, 0.75, 0.85],
+      "damage": [0, 0.59, 0.72, 0.85, 0.98, 1.1],
       "width": [0, 16, 18, 20, 22, 24],
       "delaySeconds": 0.28,
       "evolution": {
@@ -607,10 +616,12 @@
     },
     "tempo": {
       "pop": "sweep",
-      "count": [0, 6, 7, 8, 9, 10],
+      "count": [0, 20, 25, 30, 35, 40],
       "band": [0, 20, 24, 28, 32, 36],
-      "damage": [0, 2.2, 2.5, 2.8, 3.1, 3.4],
+      "damage": [0, 18, 21.6, 25.2, 28.8, 33],
       "finishScale": 2,
+      "streakScale": 0.1,
+      "hpShare": 0.08,
       "popSeconds": 0.03,
       "evolution": {
         "damage": 0.8
@@ -619,9 +630,9 @@
     "spark": {
       "pop": "tap",
       "count": [0, 4, 5, 6, 7, 8],
-      "damage": [0, 1.4, 1.5, 1.6, 1.7, 1.8],
+      "damage": [0, 1.9, 2.1, 2.3, 2.5, 2.7],
       "range": 110,
-      "periodSeconds": 1,
+      "periodSeconds": 0.55,
       "popSeconds": 0.04,
       "evolution": {
         "bounceDamage": 0.5,
@@ -631,7 +642,7 @@
     "field": {
       "pop": "burst",
       "radius": [0, 60, 70, 80, 90, 100],
-      "damage": [0, 1.6, 1.9, 2.2, 2.4, 2.7],
+      "damage": [0.0, 2.11, 2.51, 2.9, 3.17, 3.56],
       "bossFraction": [0, 0.03, 0.035, 0.04, 0.045, 0.05],
       "finalScale": 0.5,
       "periodSeconds": 3,
@@ -645,8 +656,8 @@
       "pop": "domino",
       "depth": [0, 1, 2, 2, 3, 3],
       "radius": [0, 40, 46, 52, 58, 64],
-      "damage": [0, 0.8, 0.95, 1.1, 1.25, 1.4],
-      "targets": 2,
+      "damage": [0.0, 1.0, 1.19, 1.38, 1.56, 1.75],
+      "targets": 3,
       "delaySeconds": 0.06,
       "evolution": {
         "radiusGrowth": 0.25
@@ -654,7 +665,7 @@
     },
     "overcharge": {
       "pop": "release",
-      "kills": [0, 24, 22, 20, 18, 16],
+      "kills": [0, 30, 28, 25, 22, 20],
       "damage": [0, 3, 3.5, 4, 4.5, 5],
       "band": [0, 36, 40, 44, 48, 52],
       "popSeconds": 0.004,
@@ -666,24 +677,24 @@
   },
   "pacts": {
     "overheat": {
-      "rateStep": 0.06,
+      "rateStep": 0.04,
       "maxStacks": 10,
       "windowSeconds": 1.2,
-      "coolSeconds": 0.15
+      "coolSeconds": 0.6
     },
     "blast": {
       "radius": 20,
-      "damage": 0.4,
-      "damageScale": 0.75
+      "damage": 0.5,
+      "damageScale": 0.8
     },
     "greed": {
       "xp": 0.3,
-      "spawn": 0.2,
+      "hp": 0.3,
       "depth": 1
     },
     "quiet": {
-      "periodSeconds": 3,
-      "damage": 1.3
+      "periodSeconds": 2,
+      "damage": 1.6
     },
     "overclock": {
       "trailAngle": 50,
@@ -693,21 +704,21 @@
     },
     "pulse": {
       "count": 5,
-      "damage": 1.5,
-      "missMass": 3
+      "damage": 8,
+      "missMass": 2
     },
     "gamble": {
       "critMultiplier": 4,
       "normalScale": 0.7
     },
     "horizon": {
-      "damagePerMass": 0.006,
-      "massSeconds": 8
+      "damagePerMass": 0.003,
+      "massSeconds": 2.5
     }
   },
   "endless": {
-    "roundSeconds": 90,
-    "roundHpMultiplier": 3,
+    "roundSeconds": 50,
+    "roundHpMultiplier": 1.8,
     "roundSpeedStep": 0.06,
     "maxSpeedScale": 1.35,
     "maxTargets": 240,

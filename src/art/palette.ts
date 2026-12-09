@@ -5,8 +5,10 @@ export const BLUE = 0x8ce8fb,
   AMBER = 0xffd08a,
   GOLD = 0xf9d894,
   VIOLET = 0xb0a0ff,
-  // Warnings, criticals and every pact.
+  // Warnings and the critical breach.
   RED = 0xff536b,
+  // Every pact: a deeper rose, so a pact's effects never read as a warning.
+  PACT = 0xd8609a,
   // The tether between bound particles.
   GLUON = 0xffd27a,
   // Warm dust in the singularity's disk.
@@ -34,16 +36,15 @@ export const skillColors: Record<UpgradeId, number> = {
   rate: 0xc7ed83,
   range: BLUE,
   crit: 0xffdf78,
-  luck: 0xb9c8ff,
   recover: 0x79ecaa,
-  overheat: RED,
-  blast: RED,
-  greed: RED,
-  quiet: RED,
-  overclock: RED,
-  pulse: RED,
-  gamble: RED,
-  horizon: RED,
+  overheat: PACT,
+  blast: PACT,
+  greed: PACT,
+  quiet: PACT,
+  overclock: PACT,
+  pulse: PACT,
+  gamble: PACT,
+  horizon: PACT,
 };
 
 export const skillColor = (id: UpgradeId) => '#' + skillColors[id].toString(16).padStart(6, '0');

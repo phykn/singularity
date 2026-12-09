@@ -11,14 +11,14 @@
 
 <p align="center">
   <img src="assets/readme/gameplay-1.jpg" width="32%" alt="SINGULARITY title screen in English" />
-  <img src="assets/readme/gameplay-2.jpg" width="32%" alt="Pierce lightning tearing through particles while three upgrade cards wait at a level-up" />
+  <img src="assets/readme/gameplay-2.jpg" width="32%" alt="Lightning striking the gluon while three upgrade cards wait at a level-up" />
   <img src="assets/readme/gameplay-3.jpg" width="32%" alt="The gluon, the first giant particle, closing in with its health bar across the top" />
 </p>
 
 ## Features
 
-- **Automatic combat** — sixteen skills, each with an evolution, and up to three pacts that trade risk for a new way to pop.
-- **Rhythm** — tap on the electron's orbit to build a charge and release it.
+- **Automatic combat** — sixteen skills, each with an evolution, and up to five pacts that trade a cost for power.
+- **Rhythm** — tap three beats as the electron crosses the gate; the third discharges across the field and sheds core mass.
 - **A fixed clock** — five giant particles, a critical breach, then the Higgs particle that decides the run.
 - **Endless rounds** — after the singularity, each round brings a giant and is harder than the last.
 - **Keycap sound** — every hit clicks, and each skill pops in its own rhythm.

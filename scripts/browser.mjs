@@ -24,8 +24,10 @@ async function main() {
   let failed = false;
   try {
     for (const name of names) {
+      // Performance runs on a dense phone screen, where the canvas has the most pixels.
       const context = await browser.newContext({
         viewport: { width: 375, height: 812 },
+        deviceScaleFactor: name === 'performance' ? 3 : 1,
         locale: 'en-US',
       });
       const page = await context.newPage();
@@ -176,7 +178,8 @@ async function choices(page) {
   assert.equal(await picks(page), 1);
   pass('an early tap is ignored, a later one picks, combat waits', { ticks });
 
-  assert.equal(await offer(page), 2);
+  // The second level raises a stat on its own, so the next choice is the third.
+  assert.equal(await offer(page), 3);
   await cards.first().waitFor();
   await page.waitForFunction(() => document.activeElement?.matches('.cards button.card'));
   await page.keyboard.press('End');
@@ -188,11 +191,11 @@ async function choices(page) {
   assert.equal(taken, focused);
   pass('keyboard moves between cards and Enter picks', { id: taken });
 
-  assert.equal(await offer(page), 3);
+  assert.equal(await offer(page), 5);
   await page.getByRole('switch').click();
   assert.equal(await page.getByRole('switch').getAttribute('aria-checked'), 'false');
   await page.waitForFunction(
-    () => window.__gameDebug.getGame().growth.selections.length >= 3,
+    () => window.__gameDebug.getGame().growth.selections.length >= 5,
     null,
     {
       timeout: 7000,
@@ -217,23 +220,27 @@ async function lateGame(page) {
       [seconds, skipGiants],
     );
   await page.evaluate(() => window.__gameDebug.restart(7, false));
-  await jump(270);
+  const times = await page.evaluate(() => {
+    const rules = window.__gameDebug.getGame().rules;
+    return { giant: rules.bosses[0].time, critical: rules.critical.time, higgs: rules.higgs.time };
+  });
+  await jump(times.giant);
   const banner = page.locator('.event-banner');
   await banner.filter({ hasText: 'GLUON INBOUND 1/5' }).waitFor({ timeout: 2000 });
   await page.locator('.boss-bar').waitFor();
-  pass('the first giant arrives at 4:30 with its banner and health bar');
+  pass('the first giant arrives on time with its banner and health bar');
 
-  await jump(840, true);
+  await jump(times.critical, true);
   await page.locator('.event-banner[data-kind="critical"]').waitFor({ timeout: 2000 });
   assert.equal(await page.locator('.hud').getAttribute('data-critical'), 'true');
-  pass('the critical breach starts at 14:00');
+  pass('the critical breach starts on time');
 
-  await jump(930);
+  await jump(times.higgs);
   await banner.filter({ hasText: 'HIGGS INBOUND' }).waitFor({ timeout: 2000 });
   await page.getByRole('progressbar', { name: 'Destroy the Higgs' }).waitFor();
   assert.equal(await page.locator('.boss-bar').getAttribute('data-final'), 'true');
   await page.screenshot({ path: 'artifacts/browser-late-game-higgs.png' });
-  pass('the Higgs arrives at 15:30 and the singularity meter is full');
+  pass('the Higgs arrives on time and the singularity meter is full');
 
   await page.evaluate(() => {
     const debug = window.__gameDebug,

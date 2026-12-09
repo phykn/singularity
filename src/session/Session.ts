@@ -206,6 +206,8 @@ export class Session {
       game.angle,
       (game.rules.orbit.speed / game.radius / 1000) * this.speed,
       Boolean(game.growth.choice) && game.phase === 'running' && !this.paused,
+      Boolean(game.giants.boss) || game.critical,
+      game.spawner.stage,
     );
     // A gate that passes unanswered after the first hit is a miss too.
     if (this.rhythm.feedback === 'miss' && this.rhythm.feedbackAge === 0) this.missBeat();
@@ -225,9 +227,9 @@ export class Session {
     this.audio.destroy();
   }
 
-  // A missed beat costs mass only under the Pulse pact.
+  // A missed beat breaks the streak, and under the Pulse pact costs mass.
   private missBeat(): void {
-    if (this.game.growth.pacts.pulse && this.rhythmAvailable) this.game.resonate(0);
+    if (this.rhythmAvailable) this.game.resonate(0);
   }
 
   // The countdown runs on the wall clock, whatever the playback speed.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Game } from '../src/game/Game.ts';
 import { rules } from '../src/game/rules.ts';
-import { fired, fixture, session, target } from './helpers.ts';
+import { fired, fixture, logged, session, target } from './helpers.ts';
 
 const finishMass = rules.combat.resonance.finishMass,
   missMass = rules.pacts.pulse.missMass;
@@ -40,10 +40,23 @@ test('Tempo Coil does nothing without beats and sweeps the orbit on one', () => 
   g.resonate(1);
   g.run(30);
   assert.ok(
-    crowd.some((t) => t.hp < 1e6),
-    'tempo missed its beat',
+    crowd.some((t) => 1e6 - t.hp >= 1e6 * rules.skills.tempo.hpShare),
+    'tempo missed its beat or its share of health',
   );
   assert.ok(fired(g, 'tempo'));
+});
+
+test('the second beat fires the first owned skill on a timer, the first does not', () => {
+  const g = fixture({ strike: 1 }),
+    strikes = () => logged(g, 'skill-effect').filter((e) => e.data.id === 'strike').length;
+  g.targets.push(target(1, g.position.x + 30, g.position.y, 1e6));
+  g.combat.timed.next.strike = Infinity;
+  g.run(1);
+  g.resonate(1);
+  assert.equal(strikes(), 0);
+  g.run(1);
+  g.resonate(2);
+  assert.ok(strikes() > 0);
 });
 
 test('with Overclock, three beats shed no mass and mass release is closed', () => {
@@ -83,7 +96,7 @@ test('a player tapping on the beat completes rounds through the session', () => 
     else if (r.open && r.due <= r.age) s.tap(wall);
   }
   assert.ok(s.rhythm.completed >= 1, 'no round completed in 40 seconds');
-  // A level-up between beats cancels the round; the next one starts again at 1.
+  // Every round runs 1, 2, 3, even when a level-up opens between its beats.
   const beats = s.game.inputs.flatMap((i) => (i.kind === 'beat' ? [i.beat] : []));
   assert.deepEqual(beats.slice(-3), [1, 2, 3]);
   assert.ok(
@@ -114,4 +127,30 @@ test('under Pulse the session turns a wrong tap and a passed gate into missed be
   while (s.rhythm.active) step();
   for (let i = 0; i < 10; i++) step();
   assert.equal(missed(), 2, 'a gate passed after the first hit');
+});
+
+test("a completed round takes a share of each particle's health and a smaller share of a giant's", () => {
+  const cfg = rules.combat.resonance,
+    g = fixture({}, [target(1, 400, 0, 10_000), { ...target(2, -400, 0, 10_000), boss: 'gluon' }]);
+  round(g);
+  const [particle, giant] = g.targets.map((t) => t.maxHp - t.hp);
+  assert.ok(particle >= cfg.fieldShare * 10_000, String(particle));
+  assert.ok(giant >= cfg.giantShare * 10_000 && giant < particle, String(giant));
+});
+
+test('a completed round staggers a Z boson about to turn immune and fires the timed skills', () => {
+  const g = fixture({ strike: 1 });
+  g.run(1);
+  const z = {
+    ...target(1, g.position.x + 20, g.position.y, 1e6),
+    boss: 'z' as const,
+    born: g.time - 4.5,
+  };
+  g.targets = [z];
+  assert.equal(g.giants.phase(z)?.warning, true);
+  assert.equal(fired(g, 'strike'), false);
+  round(g);
+  assert.ok(z.staggered! > g.time);
+  assert.equal(g.giants.phase(z, 1)?.immune, false);
+  assert.equal(fired(g, 'strike'), true);
 });

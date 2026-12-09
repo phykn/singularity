@@ -29,6 +29,8 @@ export type Attack = {
   generation?: number;
   // Repeat hits already added by kills (evolved Repeat).
   extra?: number;
+  // A share of a particle's full health that a pop deals at least (Tempo Coil); not giants.
+  floor?: number;
   // A spark that already bounced, an echo that already went out, a field remnant.
   spent?: boolean;
 };
@@ -481,7 +483,8 @@ export class Combat {
   pop(attack: Attack, target: Target, from?: Point): boolean {
     if (target.hp <= 0 || !this.game.targets.includes(target)) return false;
     if (from) this.effect(attack, 'bolt', from, target, { width: 1.3 }, target.id);
-    this.deal(attack, target, attack.damage);
+    const floor = target.boss ? 0 : (attack.floor ?? 0) * target.maxHp;
+    this.deal(attack, target, Math.max(attack.damage, floor));
     return true;
   }
 

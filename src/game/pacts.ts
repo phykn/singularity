@@ -69,20 +69,19 @@ export class Pacts {
     return true;
   }
 
-  // Quiet: held shots go out together on a fixed beat.
+  // Quiet: held shots go out as one salvo on a fixed beat, each volley harder than a plain
+  // shot and each carrying the linked skills as a plain shot would.
   release(): void {
     const c = this.combat,
       g = c.game,
       cfg = this.rules.quiet;
     if (!this.owned.quiet || !g.combatEnabled || g.time + 1e-8 < this.nextRelease) return;
     this.nextRelease = g.time + cfg.periodSeconds;
-    if (!this.banked) return;
-    const shots = this.banked * g.growth.values.multi.count,
-      reach = closest(g.targets, g.position, shots, c.range).length;
+    const volleys = this.banked;
     this.banked = 0;
-    if (!reach) return;
-    c.fireBasic(g.position, (cfg.damage * shots) / reach, reach);
-    g.log('release', { shots });
+    let fired = 0;
+    for (let i = 0; i < volleys; i++) if (c.fireBasic(g.position, cfg.damage)) fired++;
+    if (fired) g.log('release', { shots: fired * g.growth.values.multi.count });
   }
 
   // Overclock: a current stays on the orbit just behind the electron.
@@ -124,9 +123,14 @@ export class Pacts {
     g.mass++;
   }
 
-  // Horizon and Blast scale every hit; Gamble trades normal hits for harder criticals.
+  // A heavier core makes every hit harder, Horizon more so, and Blast scales every hit; Gamble
+  // trades normal hits for harder criticals.
   scale(damage: number): number {
-    if (this.owned.horizon) damage *= 1 + this.combat.game.mass * this.rules.horizon.damagePerMass;
+    const g = this.combat.game;
+    damage *=
+      1 +
+      g.mass *
+        (g.rules.combat.massDamage + (this.owned.horizon ? this.rules.horizon.damagePerMass : 0));
     if (this.owned.blast) damage *= this.rules.blast.damageScale;
     return damage;
   }

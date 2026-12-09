@@ -1,5 +1,5 @@
 import type { Game } from '../game/Game.ts';
-import { evolutionChance, recoveryMass } from '../game/growth.ts';
+import { recoveryMass } from '../game/growth.ts';
 import { skillIds } from '../game/rules.ts';
 import type { PactId, Rarity, Rules, SkillId, UpgradeId } from '../game/rules.ts';
 import { critChance, powerScale, rangeScale, skillValues } from '../game/skills.ts';
@@ -40,7 +40,7 @@ export function pactText(id: PactId, c: Copy, p: Rules['pacts']) {
   const values: Record<PactId, [number, number]> = {
     overheat: [percent(p.overheat.rateStep), 0],
     blast: [p.blast.damage, percent(1 - p.blast.damageScale)],
-    greed: [percent(p.greed.xp), percent(p.greed.spawn)],
+    greed: [percent(p.greed.xp), percent(p.greed.hp)],
     quiet: [p.quiet.periodSeconds, 0],
     overclock: [0, 0],
     pulse: [0, p.pulse.missMass],
@@ -112,8 +112,6 @@ export function skillValue(
       return `${m.range} +${n((rangeScale(rank, cfg) - 1) * 100)}%`;
     case 'crit':
       return `${m.crit} ${n(critChance(rank, cfg) * 100)}%`;
-    case 'luck':
-      return `${m.evolve} ${n(evolutionChance(rank, cfg) * 100)}%`;
     case 'recover':
       return `${c.mass} -${recoveryMass(rarity, cfg)}`;
     default:
@@ -156,8 +154,6 @@ export function skillChange(
       return `${c.metric.range} +${n((rangeScale(current + 1, cfg) / rangeScale(current, cfg) - 1) * 100)}%`;
     case 'crit':
       return `${c.metric.crit} ${n(critChance(current, cfg) * 100)}→${n(critChance(current + 1, cfg) * 100)}%`;
-    case 'luck':
-      return `${c.metric.evolve} ${n(evolutionChance(current, cfg) * 100)}→${n(evolutionChance(current + 1, cfg) * 100)}%`;
     case 'recover':
       return `${c.mass} -${n(Math.min(mass, recoveryMass(rarity, cfg)))}`;
     case 'repeat':

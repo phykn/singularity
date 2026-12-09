@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { launchBrowser } from './launch.mjs';
 import { effectArtwork, effectShades } from '../assets/effect-art/sprites.mjs';
+import { coreArtwork, particleArtwork } from '../assets/particle-art/sprites.mjs';
 import { packIcons } from './icon-packing.mjs';
+import { pixelate, strip } from './pixel.mjs';
 
 const browser = await launchBrowser();
 try {
@@ -17,7 +19,6 @@ try {
       face(1), // rate
       face(2), // range
       statPact(0), // crit
-      statPact(1), // luck
       face(4), // recover
       // Both skill sheets follow the skill order in design/rules.json.
       ...Array.from({ length: 16 }, (_, i) => skill(i)),
@@ -51,48 +52,72 @@ try {
     );
     writeFileSync('src/art/assets/controls.png', Buffer.from(controls, 'base64'));
     console.log('Packed 8 generated controls into the 128×64 transparent atlas.');
-    // Whole cells keep the designed size differences between particles.
-    const particles = await packIcons(
-      page,
+    // Giants are trimmed and fitted into 48-pixel cells through scripts/pixel.mjs.
+    const bosses = [];
+    for (let i = 0; i < 5; i++)
+      bosses.push(
+        await pixelate(page, 'assets/boss-art/middle-source.png', {
+          crop: [i * 512, 0, 512, 512],
+          trim: true,
+          width: 24,
+          colors: 12,
+          outline: true,
+        }),
+      );
+    bosses.push(
+      await pixelate(page, 'assets/boss-art/final-source.png', {
+        trim: true,
+        width: 30,
+        colors: 14,
+        outline: true,
+      }),
+    );
+    writeFileSync(
+      'src/art/assets/bosses.png',
+      Buffer.from(await strip(page, bosses, 48), 'base64'),
+    );
+    console.log('Pixelated 6 giants into 48-pixel cells.');
+    // The backdrop layers become clean pixel art on a
+    // true grid (scripts/pixel.mjs). The backdrop is cut to 320×640, a little over the canvas on a
+    // phone, so its clouds stay on screen, and fades into its void at the border; the game draws every layer at one art pixel.
+    const art = [
       [
+        'backdrop-art/nebula',
+        'nebula',
         {
-          path: 'assets/particle-art/particle-source.png',
-          columns: 6,
-          rows: 1,
-          whole: true,
-          cells: Array.from({ length: 6 }, (_, i) => [i, i]),
+          crop: [48, 0, 672, 1344],
+          width: 320,
+          height: 640,
+          colors: 12,
+          dither: 4,
+          clean: true,
+          fade: 56,
+          stars: true,
+          starLevel: 0,
+          starPeak: 110,
+          ceiling: 60,
+          despike: 8,
         },
       ],
-      6,
-      1,
-      16,
-    );
-    writeFileSync('src/art/assets/particles.png', Buffer.from(particles, 'base64'));
-    console.log('Packed 6 generated particles into the 96×16 transparent atlas.');
-    const bosses = await packIcons(
-      page,
       [
+        'backdrop-art/dust',
+        'dust',
         {
-          path: 'assets/boss-art/middle-source.png',
-          columns: 5,
-          rows: 1,
-          fill: 46,
-          cells: Array.from({ length: 5 }, (_, i) => [i, i]),
-        },
-        {
-          path: 'assets/boss-art/final-source.png',
-          columns: 1,
-          rows: 1,
-          fill: 62,
-          cells: [[0, 5]],
+          crop: [48, 0, 672, 1344],
+          width: 320,
+          height: 640,
+          stars: true,
+          starLevel: 0.5,
+          clear: 120,
+          only: 'stars',
         },
       ],
-      6,
-      1,
-      64,
-    );
-    writeFileSync('src/art/assets/bosses.png', Buffer.from(bosses, 'base64'));
-    console.log('Packed 6 generated giant particles into the 384×64 transparent atlas.');
+    ];
+    for (const [source, output, options] of art) {
+      const png = await pixelate(page, `assets/${source}-source.png`, options);
+      writeFileSync(`src/art/assets/${output}.png`, Buffer.from(png, 'base64'));
+    }
+    console.log('Pixelated the backdrop.');
     // Browser tab icon, home screen icons and the link preview image.
     mkdirSync('public', { recursive: true });
     for (const [source, width, height, output] of [
@@ -120,7 +145,8 @@ try {
     }
     console.log('Scaled the app icon to 32, 180 and 512 pixels and the 1200×630 share image.');
   }
-  for (const sheet of effectArtwork()) {
+  // Hand-built sheets: pixels carry an effect shade index or their own color.
+  for (const sheet of [...effectArtwork(), particleArtwork(), coreArtwork()]) {
     const png = await page.evaluate(
       async ({ sheet: { width, height, pixels }, shades }) => {
         const canvas = document.createElement('canvas');
@@ -128,7 +154,7 @@ try {
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         for (const [x, y, shade] of pixels) {
-          ctx.fillStyle = shades[shade];
+          ctx.fillStyle = typeof shade === 'string' ? shade : shades[shade];
           ctx.fillRect(x, y, 1, 1);
         }
         return canvas.toDataURL('image/png').split(',')[1];
@@ -136,9 +162,7 @@ try {
       { sheet, shades: effectShades },
     );
     writeFileSync(sheet.output, Buffer.from(png, 'base64'));
-    console.log(
-      `Painted native pixel effects into ${sheet.width}×${sheet.height} transparent atlas.`,
-    );
+    console.log(`Painted ${sheet.output} (${sheet.width}×${sheet.height}) in native pixels.`);
   }
 } finally {
   await browser.close();

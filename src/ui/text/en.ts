@@ -119,7 +119,7 @@ export const en: Copy = {
   pactTerms: {
     overheat: { gain: (n) => `Rate +${n}% per kill`, cost: () => 'Break: stall' },
     blast: { gain: (n) => `Blast ×${n}`, cost: (n) => `Damage -${n}%` },
-    greed: { gain: (n) => `XP +${n}%`, cost: (n) => `Spawns +${n}%` },
+    greed: { gain: (n) => `XP +${n}%`, cost: (n) => `Particle HP +${n}%` },
     quiet: { gain: (n) => `Volley every ${n}s`, cost: () => 'No basic fire' },
     overclock: { gain: () => 'Orbit current', cost: () => 'No release' },
     pulse: { gain: () => 'Beats discharge', cost: (n) => `Miss: mass +${n}` },
@@ -128,7 +128,7 @@ export const en: Copy = {
   },
   rhythmTap: 'Tap on the beat',
   guideRhythm:
-    'Tap the arena or press Space/Enter when the electron crosses the bright segment. ✓ means hit, × means miss. Each hit fires an extra shot; three in a row discharge against every enemy and shed a little core mass (not with Overclock). Missing a beat leaves automatic combat unchanged.',
+    'Tap the arena or press Space/Enter when the electron crosses the bright segment. ✓ means hit, × means miss. Each hit fires an extra shot, and the second also fires your first timed skill; three in a row discharge against every enemy and shed a little core mass (not with Overclock). The discharge fires each timed skill once more and staggers a Z boson about to turn immune or a tau about to dash. Rounds in a row hit harder; a miss drops the streak one step. While a giant particle is on the field or during the critical breach, rounds come more often. Missing a beat leaves automatic combat unchanged.',
   singularity: 'Singularity',
   finalBossDue: 'Destroy the Higgs',
   bossName: 'Giant particle',
@@ -173,18 +173,18 @@ export const en: Copy = {
   guideTitle: 'Lightning & gravity',
   guideEnergy: 'Defeat particles for XP. Level up to choose an upgrade.',
   guideGoal: (time) =>
-    `The Higgs appears at ${time}; destroy it to form a black hole. Missed particles gather at the center and pull your orbit inward; hitting the core ends the run. XP only raises your level, and there is no time limit to beat the Higgs.`,
+    `The Higgs appears at ${time}; destroy it to form a black hole. Missed particles gather at the center and pull your orbit inward; hitting the core ends the run, but a heavier core also makes your lightning stronger. XP only raises your level, and there is no time limit to beat the Higgs.`,
   guideChoice:
-    'Movement and attacks are automatic. Choices pause combat. Switch to play to auto-pick after 5 seconds: an evolution, then a pact while the orbit has room, then Attack Power and Speed, then highest rarity.',
+    'Movement and attacks are automatic. Choices pause combat. Switch to play to auto-pick after 5 seconds: an evolution, then a pact while the orbit has room, then a new skill while a slot is free, then Attack Power and Speed, then highest rarity.',
   guideRarity:
     'Only skills and Mass Release have rarity. A skill locks on its first pick and rerolls until learned; Mass Release rerolls each time.',
   guideCombo: 'Fork, Repeat, Chain and Pierce also modify other lightning skills.',
   guideLimits: (slots, kills) =>
-    `Combine up to ${slots} skills; defeating ${kills} giant particles opens one more slot. Stats have no upgrade cap. Switching away pauses; return to resume.`,
-  guideLate: (bosses, critical) =>
-    `At ${bosses.slice(0, -1).join(', ')} and ${bosses.at(-1)} a giant particle closes on the core; the core grows while it lives, and letting it through adds heavy mass. From ${critical} the critical breach tightens your orbit and draws more particles. If the Higgs reaches the core, the run fails.`,
-  guideEvolve: (chance, top, max) =>
-    `A rank 5 skill offers its evolution card at each level up with only a ${chance}% chance. Luck raises it a little, up to ${top}%, but no run of misses guarantees one: it is a rare windfall. Automatic selection takes evolutions first. Pact cards trade risk for power, up to ${max} per run, and are picked automatically only while the orbit has room.`,
+    `Combine up to ${slots} skills; the ${kills.map((k) => (k === 1 ? '1st' : k === 2 ? '2nd' : k === 3 ? '3rd' : `${k}th`)).join(' and ')} fallen giant particles each open one more slot. Every second level raises your lowest stat on its own, without a pause; stats have no cap. Switching away pauses; return to resume.`,
+  guideLate: (bosses, critical, rescue) =>
+    `At ${bosses.slice(0, -1).join(', ')} and ${bosses.at(-1)} a giant particle closes on the core; the core grows while it lives, letting it through adds heavy mass, and bringing it down takes some mass away. From ${critical} the critical breach tightens your orbit and draws more particles. When the orbit falls into danger, a choice led by Mass Release opens, at most once every ${rescue} seconds. If the Higgs reaches the core, the run fails.`,
+  guideEvolve: (chance, max) =>
+    `A rank 5 skill offers its evolution card at each level up with only a ${chance}% chance, and no run of misses guarantees one: it is a rare windfall. Automatic selection takes evolutions first. Each fallen giant, the critical breach and the Higgs bring a pact card, which trades risk for power, up to ${max} per run; pacts are picked automatically only while the orbit has room.`,
   metric: {
     satellites: (n: string) => `${n} ${n === '1' ? 'satellite' : 'satellites'}`,
     charge: 'Charge',
@@ -199,7 +199,6 @@ export const en: Copy = {
     targets: (n) => `${n} targets`,
     links: (n) => `${n} jumps`,
     crit: 'Crit',
-    evolve: 'Evolve',
   },
   change: {
     rate: 'Cooldowns ↓',
@@ -255,12 +254,7 @@ export const en: Copy = {
     crit: {
       name: 'Critical',
       short: 'Critical',
-      description: 'Chance to deal double damage (up to 50%)',
-    },
-    luck: {
-      name: 'Luck',
-      short: 'Luck',
-      description: 'Rarer cards and evolution cards appear more often',
+      description: 'Chance to deal 2.5× damage (up to 60%)',
     },
     overheat: {
       name: 'Overheat',
@@ -275,7 +269,7 @@ export const en: Copy = {
     greed: {
       name: 'Greed Loop',
       short: 'Greed Loop',
-      description: 'More XP and one more Death Arc and Fission link, but more particles',
+      description: 'More XP and one more Death Arc and Fission link, but tougher particles',
     },
     quiet: {
       name: 'Silence',
@@ -300,7 +294,7 @@ export const en: Copy = {
     horizon: {
       name: 'Event Horizon',
       short: 'Event Horizon',
-      description: 'A heavier core makes stronger lightning; the core slowly gains mass',
+      description: 'A heavier core makes lightning even stronger; the core slowly gains mass',
     },
     recover: {
       name: 'Mass Release',

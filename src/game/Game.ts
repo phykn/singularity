@@ -65,6 +65,8 @@ export class Game {
   collisionTime = 0;
   // The tick of the last accepted beat; a second tap in one tick is ignored.
   beatTick = -1;
+  // Beat rounds completed in a row, up to `resonance.maxStreak`; a missed beat resets it.
+  streak = 0;
   private readonly recordEvents: boolean;
   // Seeded apart so critical rolls never shift spawns or cards.
   readonly crit: Random;
@@ -194,8 +196,9 @@ export class Game {
     return true;
   }
 
-  // An accepted beat strikes; the third also sheds `finishMass`. Beat 0 is a missed beat,
-  // which matters only to the Pulse pact.
+  // An accepted beat strikes. The third completes a round: it grows the streak, sheds mass and
+  // strikes everything, both more with each round in a row. Beat 0 is a missed beat: it breaks
+  // the streak, and under the Pulse pact it also costs mass.
   resonate(beat: Beat): boolean {
     if (this.phase !== 'running' || this.growth.choice || this.beatTick === this.elapsedTicks)
       return false;
@@ -204,12 +207,18 @@ export class Game {
     this.log('resonance', { beat });
     const pacts = this.growth.pacts;
     if (beat === 0) {
+      this.streak = Math.max(0, this.streak - 1);
       if (pacts.pulse) this.mass += this.rules.pacts.pulse.missMass;
       return true;
     }
+    const cfg = this.rules.combat.resonance;
+    if (beat === 3) this.streak = Math.min(cfg.maxStreak, this.streak + 1);
     strikeBeat(this.combat, beat);
     // Overclock gives up mass release, this one included.
-    if (beat === 3 && !pacts.overclock) this.releaseMass(this.rules.combat.resonance.finishMass);
+    if (beat === 3 && !pacts.overclock) {
+      const shed = this.releaseMass(cfg.finishMass + cfg.streakMass * (this.streak - 1));
+      this.log('shed', { mass: shed, streak: this.streak });
+    }
     return true;
   }
 
@@ -286,7 +295,9 @@ export class Game {
       this.criticalEntered = true;
       this.log('critical', { time: this.time });
       this.banner = { kind: 'critical', until: this.time + this.rules.time.bannerSeconds };
+      this.growth.stand();
     }
+    this.growth.rescue();
     if (this.combatEnabled) this.spawner.update();
     this.moveTargets();
     this.giants.act();

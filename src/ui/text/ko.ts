@@ -122,7 +122,7 @@ export const ko = {
   pactTerms: {
     overheat: { gain: (n: number) => `처치마다 속도 +${n}%`, cost: () => '끊기면 멈춤' },
     blast: { gain: (n: number) => `폭발 피해 ×${n}`, cost: (n: number) => `피해 -${n}%` },
-    greed: { gain: (n: number) => `XP +${n}%`, cost: (n: number) => `입자 +${n}%` },
+    greed: { gain: (n: number) => `XP +${n}%`, cost: (n: number) => `입자 체력 +${n}%` },
     quiet: { gain: (n: number) => `${n}초마다 일제 방전`, cost: () => '기본공격 멈춤' },
     overclock: { gain: () => '궤도에 전류', cost: () => '방출 불가' },
     pulse: { gain: () => '박자마다 궤도 방전', cost: (n: number) => `놓치면 질량+${n}` },
@@ -134,7 +134,7 @@ export const ko = {
   } as Record<PactId, { gain: (n: number) => string; cost: (n: number) => string }>,
   rhythmTap: '빛날 때 탭',
   guideRhythm:
-    '전자가 밝은 구간을 지날 때 화면을 탭하거나 Space·Enter를 누르세요. ✓는 성공, ×는 실패. 매번 추가 타격, 세 번 연속 성공하면 모든 적에게 공명 방전과 함께 핵 질량이 조금 줄어듭니다(가속 회로가 있으면 줄지 않음). 실패해도 자동 전투는 그대로입니다.',
+    '전자가 밝은 구간을 지날 때 화면을 탭하거나 Space·Enter를 누르세요. ✓는 성공, ×는 실패. 매번 추가 타격, 두 번째 성공은 첫 시간 스킬도 발동, 세 번 연속 성공하면 모든 적에게 공명 방전과 함께 핵 질량이 조금 줄어듭니다(가속 회로가 있으면 줄지 않음). 방전은 시간 스킬을 한 번씩 더 쏘고, 면역 직전의 Z 보손과 돌진 직전의 타우를 잠시 멈춥니다. 라운드를 연달아 마칠수록 방전이 세지고, 놓치면 한 단계 내려갑니다. 거대 입자가 있을 때와 임계 돌파 중에는 라운드가 더 자주 옵니다. 실패해도 자동 전투는 그대로입니다.',
   singularity: '특이점',
   finalBossDue: '힉스 입자를 격파하라',
   bossName: '거대 입자',
@@ -179,18 +179,18 @@ export const ko = {
   guideTitle: '플레이 방법',
   guideEnergy: '적 처치로 XP 획득. 레벨이 오르면 강화 선택.',
   guideGoal: (time: string) =>
-    `${time}에 힉스 입자가 나타나고, 격파하면 특이점 형성. 놓친 입자가 핵에 쌓이면 궤도가 좁아지고, 충돌 시 전자 소멸. XP는 레벨에만 쓰이고, 힉스 입자를 격파하는 데 시간 제한은 없음.`,
+    `${time}에 힉스 입자가 나타나고, 격파하면 특이점 형성. 놓친 입자가 핵에 쌓이면 궤도가 좁아지고, 충돌 시 전자 소멸. 대신 핵이 무거울수록 번개도 세집니다. XP는 레벨에만 쓰이고, 힉스 입자를 격파하는 데 시간 제한은 없음.`,
   guideChoice:
-    '이동·공격은 자동. 선택 중에는 정지하며, 진행하면 5초 뒤 진화 카드, 궤도에 여유가 있을 때의 대가 카드, 공격력·공격속도, 최고 등급 순서로 자동 선택합니다.',
+    '이동·공격은 자동. 선택 중에는 정지하며, 진행하면 5초 뒤 진화 카드, 궤도에 여유가 있을 때의 대가 카드, 슬롯이 비어 있을 때의 새 스킬, 공격력·공격속도, 최고 등급 순서로 자동 선택합니다.',
   guideRarity:
     '등급은 스킬과 질량 방출에만 있음. 스킬은 첫 선택으로 고정되고 미습득은 다시 추첨, 질량 방출은 매번 추첨.',
   guideCombo: '갈래·연속·연쇄·관통은 다른 번개에도 적용.',
-  guideLimits: (slots: number, kills: number) =>
-    `스킬은 ${slots}종류까지, 거대 입자를 ${kills}마리 격파하면 한 칸 더. 능력치는 계속 강화할 수 있습니다. 다른 화면으로 이동하면 정지, 돌아오면 계속.`,
-  guideLate: (bosses: string[], critical: string) =>
-    `${bosses.join('·')}에 거대 입자가 핵으로 다가옵니다. 살아 있는 동안 핵이 자라고, 놓치면 큰 질량이 쌓입니다. ${critical}부터는 임계 돌파로 궤도가 좁아지고 입자가 몰려옵니다. 힉스 입자가 핵에 닿으면 실패합니다.`,
-  guideEvolve: (chance: string, top: string, max: number) =>
-    `5단계가 된 스킬은 레벨 업 때마다 ${chance}% 확률로만 진화 카드가 나옵니다. 행운이 높으면 조금 더 자주(최대 ${top}%) 나오지만, 여러 번 안 나와도 보장되지 않는 드문 대박입니다. 자동 선택은 진화 카드를 가장 먼저 고릅니다. 대가 카드는 강한 효과에 위험이 따르며 한 판에 ${max}장까지 가질 수 있고, 궤도에 여유가 있을 때만 자동 선택됩니다.`,
+  guideLimits: (slots: number, kills: number[]) =>
+    `스킬은 ${slots}종류까지, 거대 입자를 ${kills.join('·')}마리째 격파할 때마다 한 칸 더. 두 레벨마다 가장 낮은 능력치가 멈춤 없이 저절로 오르고, 능력치에는 상한이 없습니다. 다른 화면으로 이동하면 정지, 돌아오면 계속.`,
+  guideLate: (bosses: string[], critical: string, rescue: number) =>
+    `${bosses.join('·')}에 거대 입자가 핵으로 다가옵니다. 살아 있는 동안 핵이 자라고, 놓치면 큰 질량이 쌓이고, 쓰러뜨리면 질량이 조금 빠집니다. ${critical}부터는 임계 돌파로 궤도가 좁아지고 입자가 몰려옵니다. 궤도가 위험해지면 질량 방출이 앞에 선 선택이 열립니다(${rescue}초에 한 번까지). 힉스 입자가 핵에 닿으면 실패합니다.`,
+  guideEvolve: (chance: string, max: number) =>
+    `5단계가 된 스킬은 레벨 업 때마다 ${chance}% 확률로만 진화 카드가 나오고, 여러 번 안 나와도 보장되지 않는 드문 대박입니다. 자동 선택은 진화 카드를 가장 먼저 고릅니다. 거대 입자를 하나 격파할 때마다, 그리고 임계 돌파와 힉스 등장 때 대가 카드가 나옵니다. 강한 효과에 위험이 따르며 한 판에 ${max}장까지 가질 수 있고, 궤도에 여유가 있을 때만 자동 선택됩니다.`,
   metric: {
     satellites: (n: string) => `${n}개`,
     charge: '충전',
@@ -205,7 +205,6 @@ export const ko = {
     targets: (n: string) => `동시에 ${n}개`,
     links: (n: string) => `${n}회 연쇄`,
     crit: '치명타',
-    evolve: '진화',
   },
   change: {
     rate: '쿨타임 ↓',
@@ -250,8 +249,7 @@ export const ko = {
       description: '기본 공격과 공격 스킬의 발동 간격 단축',
     },
     range: { name: '사거리', short: '사거리', description: '조준·연쇄 거리와 관통 길이 증가' },
-    crit: { name: '치명타', short: '치명타', description: '확률로 피해 2배 (최대 50%)' },
-    luck: { name: '행운', short: '행운', description: '희귀 이상 카드와 진화 카드가 더 자주 나옴' },
+    crit: { name: '치명타', short: '치명타', description: '확률로 피해 2.5배 (최대 60%)' },
     overheat: {
       name: '과열',
       short: '과열',
@@ -265,7 +263,7 @@ export const ko = {
     greed: {
       name: '탐욕의 고리',
       short: '탐욕의 고리',
-      description: 'XP 증가, 처치 방전과 핵분열이 한 번 더 이어지지만 입자 증가',
+      description: 'XP 증가, 처치 방전과 핵분열이 한 번 더 이어지지만 입자가 단단해짐',
     },
     quiet: {
       name: '정적',
@@ -290,7 +288,7 @@ export const ko = {
     horizon: {
       name: '사건의 지평선',
       short: '사건의 지평선',
-      description: '핵 질량이 클수록 피해 증가, 대신 질량이 조금씩 늘어남',
+      description: '핵 질량에 따른 피해 증가가 더 커짐, 대신 질량이 조금씩 늘어남',
     },
     recover: {
       name: '질량 방출',

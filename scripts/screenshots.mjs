@@ -51,8 +51,9 @@ try {
   await page.locator('.cards[data-ready="true"]').waitFor();
   await shoot(2);
   await page.locator('.card.auto').click();
-  // The first giant particle, the gluon, arrives at 4:30 with its tethered quarks.
-  assert.equal(await play(282), 'running');
+  // The first giant particle, the gluon, arrives with its tethered quarks.
+  const gluon = await page.evaluate(() => window.__gameDebug.getGame().rules.bosses[0].time);
+  assert.equal(await play(gluon + 12), 'running');
   await page.locator('.boss-bar').waitFor();
   await shoot(3);
   assert.deepEqual(errors, []);

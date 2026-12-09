@@ -18,7 +18,6 @@ test('reversed stage starts fail the schema', () => {
 test('a common evolution fails the schema', () => {
   const cfg = copy();
   cfg.growth.evolution.chance = 0.1;
-  cfg.growth.evolution.maxChance = 0.2;
   assert.ok(validate(cfg).some((e) => e.includes('evolution.chance')));
 });
 

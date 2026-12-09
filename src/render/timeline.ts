@@ -5,9 +5,36 @@ import type { Game } from '../game/Game.ts';
 // Shared by the scene, the HUD and sound: pure stages of the ending and of crossing into endless.
 export const singularitySilenceSeconds = 0.15;
 
+// In portrait the orbit sits a little above the middle, low enough that the space under it
+// is not left empty and high enough to clear the card panel; a tall, narrow column (a
+// tablet's) lets the arena grow to half its height rather than stay as wide as the column.
 export function arenaViewport(width: number, height: number) {
-  const scale = Math.min(width, height) / 360;
-  return { scale, centerY: height > width ? Math.max(170 * scale + 8, height * 0.42) : height / 2 };
+  const portrait = height > width,
+    scale = Math.min(portrait ? Math.max(width, height / 2) : width, height) / 360;
+  return { scale, centerY: portrait ? Math.max(170 * scale + 8, height * 0.46) : height / 2 };
+}
+
+// The scene draws at art resolution, one canvas pixel per art pixel, and the browser
+// upscales the canvas once by `px` whole device pixels. An art pixel is about one and a
+// half world units of the arena wide. `unit` is CSS pixels per canvas pixel; the canvas
+// rounds up to cover the window and its container clips the overshoot.
+export function pixelFrame(
+  width: number,
+  height: number,
+  arenaWidth: number,
+  arenaHeight: number,
+  density: number,
+) {
+  const px = Math.max(1, Math.round(arenaViewport(arenaWidth, arenaHeight).scale * 1.5 * density)),
+    unit = px / density;
+  // The browser rounds a CSS size to 1/64 pixel, so a canvas `n * unit` wide drifts by a
+  // device pixel somewhere across the screen unless that size is whole: the canvas grows in
+  // steps of `step` pixels, the fewest that make a whole number of CSS pixels.
+  let step = 1;
+  while (step < 64 && Math.abs(step * unit - Math.round(step * unit)) > 1e-6) step++;
+  if (step === 64) step = 1;
+  const fit = (size: number) => Math.max(1, Math.ceil(size / unit / step)) * step;
+  return { unit, width: fit(width), height: fit(height) };
 }
 
 export function endingFrame(game: Game) {

@@ -11,7 +11,7 @@ import type { Rules, SkillId } from '../src/game/rules.ts';
 import { Session } from '../src/session/Session.ts';
 
 // Targets from docs/blueprint/PRD.md; the clear rate depends on whether the bot taps beats.
-const clearRange: Record<string, [number, number]> = { qte: [0.15, 0.2], 'qte-off': [0.1, 0.15] },
+const clearRange: Record<string, [number, number]> = { qte: [0.3, 0.4], 'qte-off': [0.15, 0.25] },
   defaultCount = { balance: 100, skills: 40, beyond: 100 };
 type Command = keyof typeof defaultCount;
 type Job = { seed: number; prefer?: SkillId; beyond?: boolean };
@@ -212,16 +212,17 @@ function balanceReport(runs: Run[], count: number, policy: string) {
   const [low, high] = clearRange[policy];
   const checks = {
     clearRate: check(wins.length / count, low, high),
-    medianWinSeconds: check(median(wins.map((r) => r.seconds)), 900, 1200),
+    medianWinSeconds: check(median(wins.map((r) => r.seconds)), 660, 780),
     earliestLossSeconds: check(
       losses.length ? Math.min(...losses.map((r) => r.seconds)) : null,
       180,
     ),
-    // Share of losses that fall in the worst one-minute window.
+    // Share of losses that fall in the worst one-minute window. The breach and the Higgs come
+    // 55 seconds apart, so the minute before them carries a little over its share by design.
     worstMinuteLossShare: check(
       losses.length ? Math.max(...minutes.values()) / losses.length : 0,
       0,
-      0.15,
+      0.35,
     ),
     targetsAt120: check(median(runs.map((r) => r.targetsAt120)), 20),
     level10Seconds: check(median(runs.map((r) => r.level10At)), 0, 210),

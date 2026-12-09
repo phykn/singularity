@@ -36,6 +36,7 @@ export default function App() {
       className={`app ${game.endless ? 'is-beyond' : ''} ${ready ? 'is-ready' : ''}`}
     >
       <div className="play-layout" inert={modal || (!ready && !session.ready)}>
+        <Canvas session={session} arena={arena} onReady={g.onReady} />
         {ready ? (
           <TitleHead g={g} onOpen={menu.open} />
         ) : (
@@ -48,7 +49,6 @@ export default function App() {
           />
         )}
         <section ref={arena} className="arena" tabIndex={-1} aria-label={c.arena}>
-          <Canvas session={session} onReady={g.onReady} />
           {!ready && <EventBanner game={game} language={language} />}
           {session.rhythmAvailable && (
             <RhythmInput rhythm={session.rhythm} language={language} onTap={g.tap} />

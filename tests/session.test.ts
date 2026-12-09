@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Rhythm } from '../src/session/rhythm.ts';
 import type { Session } from '../src/session/Session.ts';
 import { session } from './helpers.ts';
 
@@ -91,4 +92,31 @@ test('with choice pause off, the countdown picks after choiceSeconds of wall tim
   assert.equal(s.game.growth.selections.length, number);
   assert.notEqual(s.game.growth.choice?.number, number);
   assert.equal(s.select('power', number, wall), false);
+});
+
+test('a beat round holds its hits while a choice is open and resumes with the gate ahead', () => {
+  const r = new Rhythm(3),
+    v = 0.002;
+  let angle = 0;
+  while (!r.active) r.advance(16, true, (angle += v * 16), v);
+  r.hits = 1;
+  for (let i = 0; i < 30; i++) r.advance(16, false, angle, v, true);
+  assert.equal(r.active, true);
+  r.advance(16, true, (angle += v * 16), v);
+  assert.equal(r.hits, 1);
+  assert.ok(r.gateAngle > angle);
+  r.advance(16, false, angle, v);
+  assert.equal(r.active, false);
+});
+
+test('an untouched round waits one lap at its first gate, then counts as a miss', () => {
+  const r = new Rhythm(3),
+    v = 0.002;
+  let angle = 0;
+  while (!r.active) r.advance(16, true, (angle += v * 16), v);
+  const first = r.gateAngle;
+  while (r.gateAngle === first) r.advance(16, true, (angle += v * 16), v);
+  assert.equal(r.active, true, 'the first pass waits a lap');
+  while (r.active) r.advance(16, true, (angle += v * 16), v);
+  assert.equal(r.feedback, 'miss');
 });

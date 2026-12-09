@@ -131,7 +131,6 @@ export class Spawner {
         cfg.time.tickRate *
         (this.wavePhase === 'recovery' ? cfg.late.recoverySpawnScale : 1) *
         (g.critical ? cfg.critical.spawnScale : 1) *
-        (g.growth.pacts.greed ? 1 / (1 + cfg.pacts.greed.spawn) : 1) *
         (1 + this.random.spread() * cfg.spawn.variation.intervalFraction);
     }
     const wave = this.waves[this.waveCount];
@@ -425,17 +424,21 @@ export class Spawner {
 
   private place(members: Member[]): void {
     const g = this.game,
-      placed = [];
+      placed = [],
+      // Greed's cost: every particle that arrives is tougher.
+      tough = g.growth.pacts.greed ? 1 + g.rules.pacts.greed.hp : 1;
     for (const member of members) {
       if (g.endless && g.targets.length >= g.rules.endless.maxTargets) break;
-      const target: Target = {
-        ...member,
-        id: g.nextId++,
-        ...orbit(member.angle, member.radius),
-        born: g.time,
-        maxHp: member.hp,
-        ...(g.rules.particles[member.particle].veiled && { veiled: true }),
-      };
+      const hp = member.kind === 'boss' ? member.hp : member.hp * tough,
+        target: Target = {
+          ...member,
+          hp,
+          id: g.nextId++,
+          ...orbit(member.angle, member.radius),
+          born: g.time,
+          maxHp: hp,
+          ...(g.rules.particles[member.particle].veiled && { veiled: true }),
+        };
       g.targets.push(target);
       placed.push({ id: target.id, particle: target.particle, angle: target.angle, hp: target.hp });
     }

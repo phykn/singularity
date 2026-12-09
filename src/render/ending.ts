@@ -1,16 +1,10 @@
-import type Phaser from 'phaser';
+import type { PixelPen } from './pen.ts';
 import { CENTER, clamp, orbit } from '../game/geometry.ts';
 import type { EndingFrame } from './timeline.ts';
 import { AMBER, DUST, WHITE } from '../art/palette.ts';
 
 // One tilted disk, occluded by its dark center. All detail lands on screen pixels.
-export function drawSingularity(
-  g: Phaser.GameObjects.Graphics,
-  radius: number,
-  scale: number,
-  glow = 0,
-  light = 1,
-) {
+export function drawSingularity(g: PixelPen, radius: number, scale: number, glow = 0, light = 1) {
   const r = Math.round(radius * scale) / scale;
   if (r <= 0) return;
   const pixel = 1 / scale;
@@ -65,7 +59,7 @@ export function drawSingularity(
   }
 }
 
-export function drawAccretion(g: Phaser.GameObjects.Graphics, time: number, scale: number) {
+export function drawAccretion(g: PixelPen, time: number, scale: number) {
   for (let i = 0; i < 6; i++) {
     const p = clamp((time - 0.25 - i * 0.1) / 0.65);
     if (p <= 0 || p >= 1) continue;
@@ -81,7 +75,7 @@ export function drawAccretion(g: Phaser.GameObjects.Graphics, time: number, scal
   }
 }
 
-export function drawCollapse(g: Phaser.GameObjects.Graphics, frame: EndingFrame, scale: number) {
+export function drawCollapse(g: PixelPen, frame: EndingFrame, scale: number) {
   if (frame.success) return;
   if (frame.electron) {
     const gap = 0.78 * frame.fracture;

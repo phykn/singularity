@@ -16,6 +16,17 @@ function hold(g: Game, seconds: number): void {
   }
 }
 // Rows of particles centred under the electron.
+test('a heavier core makes every hit harder', () => {
+  const hit = (mass: number) => {
+    const t = target(1, 180, 400, 1e6),
+      g = fixture({}, [t]);
+    g.mass = mass;
+    strike(g, t);
+    return 1e6 - t.hp;
+  };
+  assert.ok(Math.abs(hit(100) / hit(0) - (1 + 100 * rules.combat.massDamage)) < 1e-9);
+});
+
 const grid = (hp: number, columns: number, rows: number, step = 15, first = 0, top = 145) =>
   Array.from({ length: columns * rows }, (_, i) =>
     target(
@@ -203,8 +214,17 @@ const evolutions: Record<
     run: (g) => g.targets.slice(0, g.growth.values.mark.threshold).forEach((t) => strike(g, t)),
     measure: (g) => g.targets.filter((t) => t.marked).length,
   },
-  // The third beat sweeps the whole lap.
-  tempo: { targets: () => ring(1e6, 30, 100), run: (g) => (g.resonate(3), g.run(60)) },
+  // The third beat sweeps the whole lap; measured in particles struck twice, since the
+  // discharge itself already touches every particle once.
+  tempo: {
+    targets: () => ring(1e6, 200, 100),
+    run: (g) => (g.resonate(3), g.run(600)),
+    measure: (g) => {
+      const struck = new Map<number, number>();
+      for (const e of logged(g, 'hit')) struck.set(e.data.id, (struck.get(e.data.id) ?? 0) + 1);
+      return [...struck.values()].filter((n) => n > 1).length;
+    },
+  },
   // Each spark bounces once.
   spark: { targets: () => grid(1000, 4, 3, 20), run: (g) => (timed('spark')(g), hold(g, 1)) },
   // Kills leave a remnant field that hits what stayed.
@@ -219,7 +239,7 @@ const evolutions: Record<
   },
   // The discharge echoes once.
   overcharge: {
-    targets: () => ring(1, 16, 60).concat(ring(1000, 8, 132, 20)),
+    targets: () => ring(1, 24, 60).concat(ring(1000, 8, 132, 24)),
     run: (g) => {
       g.targets.slice(0, g.growth.values.overcharge.kills).forEach((t) => strike(g, t));
       g.run(60);

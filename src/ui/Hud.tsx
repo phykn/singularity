@@ -12,18 +12,12 @@ const compact = (digits: number) =>
 const whole = compact(0),
   fraction = compact(2);
 
-// The value each stat shows: damage, rate multiplier, range, crit percent, luck rank.
+// The value each stat shows: damage, rate multiplier, range, crit percent.
 function statValue(game: Game, id: StatId): string {
   if (id === 'rate') return fraction.format(game.combat.rate) + '×';
   if (id === 'crit')
     return whole.format(critChance(game.growth.boosts.crit, game.rules) * 100) + '%';
-  return whole.format(
-    id === 'power'
-      ? game.combat.damage
-      : id === 'range'
-        ? game.combat.range
-        : game.growth.boosts.luck,
-  );
+  return whole.format(id === 'power' ? game.combat.damage : game.combat.range);
 }
 
 export function Hud({

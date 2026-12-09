@@ -185,6 +185,7 @@ const schema = obj({
       time: num(0),
       xp: num(0),
       mass: num(0),
+      shed: num(0),
       ...giant,
       behavior: numbers,
     }),
@@ -229,21 +230,33 @@ const schema = obj({
         Spec<{ chance: number; scale: number; extra: number }>
       >,
     ),
-    luck: obj({ rarityShift: num(0) }),
-    evolution: obj({ chance: share, luckChance: share, maxChance: share }),
-    pacts: obj({ interval: int(1), minSkills: int(), max: int() }),
-    recovery: obj({ mass: num(0), minMass: num(0) }),
+    evolution: obj({ chance: share }),
+    pacts: obj({ minSkills: int(), max: int() }),
+    recovery: obj({ mass: num(0), minMass: num(0), rescueSeconds: num(0) }),
   }),
   combat: obj({
     baseDamage: num(0),
     powerBonus: num(0),
     powerFalloff: num(0),
     rangeBonus: num(0),
+    massDamage: num(0),
     rangeFalloff: num(0),
     attackSeconds: num(0.01),
     ratePerRank: num(0),
     crit: obj({ perRank: share, max: share, multiplier: num(1) }),
-    resonance: obj({ beatDamage: num(0), finishDamage: num(0), finishMass: num(0) }),
+    resonance: obj({
+      beatDamage: num(0),
+      beatTargets: int(),
+      finishDamage: num(0),
+      finishMass: num(0),
+      streakDamage: num(0),
+      streakMass: num(0),
+      maxStreak: int(1),
+      fieldShare: share,
+      fieldStreak: share,
+      giantShare: share,
+      staggerSeconds: num(0),
+    }),
     pops: obj({
       tap: obj({ stagger: num(0), max: num(0) }),
       burst: obj({ stagger: num(0), max: num(0), debris: num(0) }),
@@ -349,6 +362,8 @@ const schema = obj({
       band: ranked(),
       damage: ranked(),
       finishScale: num(0),
+      streakScale: num(0),
+      hpShare: share,
       popSeconds: num(0),
       evolution: obj({ damage: num(0) }),
     }),
@@ -396,7 +411,7 @@ const schema = obj({
       coolSeconds: num(0),
     }),
     blast: obj({ radius: num(0), damage: num(0), damageScale: num(0) }),
-    greed: obj({ xp: num(0), spawn: num(0), depth: int() }),
+    greed: obj({ xp: num(0), hp: num(0), depth: int() }),
     quiet: obj({ periodSeconds: num(0.01), damage: num(0) }),
     overclock: obj({ trailAngle: num(0), width: num(0), damage: num(0), zapSeconds: num(0) }),
     pulse: obj({ count: int(), damage: num(0), missMass: num(0) }),
@@ -432,7 +447,6 @@ function relations(r: Rules): string[] {
   need(new Set(r.bosses.map((b) => b.kind)).size === 5, 'bosses[].kind: each giant once');
   const evo = r.growth.evolution;
   need(evo.chance <= 0.05, 'growth.evolution.chance: evolution stays rare (at most 0.05)');
-  need(evo.maxChance >= evo.chance, 'growth.evolution.maxChance: at least chance');
   need(r.orbit.autoPactMargin > r.orbit.dangerMargin, 'orbit.autoPactMargin: above dangerMargin');
   need(increasing(r.growth.levelXp), 'growth.levelXp: must increase');
   const chances = Object.values(r.growth.rarity).reduce((sum, x) => sum + x.chance, 0);

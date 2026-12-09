@@ -137,36 +137,20 @@ svg {
   gap: 6px;
   min-height: 44px;
   padding: 0 8px;
-  border: 1px solid var(--line);
-  background: #10151b;
-  color: #9eacba;
+  border: 1px solid transparent;
+  color: #6f7f8d;
+  font-size: 12px;
   text-decoration: none;
   touch-action: manipulation;
 }
 .github-link svg {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
 }
 .github-link .github-star {
   width: 14px;
   height: 14px;
-  color: #f4d477;
-  animation: github-twinkle 2.8s ease-in-out infinite;
-}
-@keyframes github-twinkle {
-  0%,
-  55%,
-  100% {
-    opacity: 0.5;
-  }
-  75% {
-    opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .github-link .github-star {
-    animation: none;
-  }
+  color: #8a7a4a;
 }
 .github-link:active,
 .github-link:focus-visible {
@@ -200,8 +184,21 @@ svg {
 }
 .hud {
   position: relative;
+  isolation: isolate;
   opacity: var(--scene-hud, 1);
   padding: 0 8px;
+}
+/* A dark band behind the top row, so particles drifting past never cross the numbers. */
+.hud::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: -100vw;
+  right: -100vw;
+  height: 64px;
+  background: linear-gradient(#04060cd9 60%, #04060c00);
+  pointer-events: none;
 }
 .hud-top {
   display: flex;
@@ -221,7 +218,7 @@ svg {
   display: flex;
   align-items: center;
   gap: 4px;
-  color: #7899a8;
+  color: #9fbfcd;
 }
 .charge-icon {
   width: 16px;
@@ -243,7 +240,7 @@ svg {
   display: flex;
   gap: 2px;
   align-items: center;
-  color: #a9bac5;
+  color: #cbd7df;
 }
 .boost b {
   font-size: 12px;
@@ -289,13 +286,17 @@ svg {
   overflow: hidden;
 }
 .canvas {
-  position: absolute;
+  position: fixed;
   inset: 0;
+  overflow: hidden;
+  z-index: 0;
+  pointer-events: none;
+}
+.play-layout > :not(.canvas) {
+  z-index: 1;
 }
 .canvas canvas {
   display: block;
-  width: 100%;
-  height: 100%;
   image-rendering: pixelated;
 }
 .rhythm-input {
@@ -344,8 +345,22 @@ svg {
 .arena-caption h1 {
   font-size: 36px;
   line-height: 1.3;
-  letter-spacing: 2px;
+  letter-spacing: 3px;
   color: #e5f8ff;
+  /* A one-step pixel shadow in the orbit's blue gives the name weight without a glow. */
+  text-shadow: 0 3px 0 #1f4a5a;
+}
+/* On the title, sound is a quiet line above START; the pause panel keeps the boxed row. */
+.preparation .title-sound {
+  justify-content: center;
+  min-height: 44px;
+  margin-bottom: 8px;
+  border-color: transparent;
+  background: none;
+  color: #7d909c;
+}
+.preparation .title-sound .title-sound-label {
+  flex: 0 1 auto;
 }
 .sr-only {
   position: absolute;
@@ -537,8 +552,10 @@ svg {
   line-height: 12px;
 }
 .slot-max {
+  height: 10px;
+  line-height: 10px;
   color: #809dad;
-  font-size: 12px;
+  font-size: 10px;
 }
 .slot-fill {
   position: absolute;
@@ -780,7 +797,7 @@ svg {
   }
 }
 .modal {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 10;
   background: #050608d9;
@@ -910,8 +927,15 @@ svg {
   padding-inline: 24px;
   padding-bottom: 16px;
 }
+.pause-panel h2 {
+  margin-bottom: 16px;
+}
 .pause-panel h2 + p {
   margin-top: 8px;
+}
+/* Secondary actions read as buttons: a thin frame, no fill. */
+.pause-panel .text-button {
+  border: 1px solid #2b3e49;
 }
 .quit-button {
   color: #ffb8a7;

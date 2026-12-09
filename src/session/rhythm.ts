@@ -3,14 +3,15 @@ import { Random } from '../game/random.ts';
 const TAU = Math.PI * 2;
 // Wall-clock milliseconds: the first wait, the lead to the first gate, the open window on
 // either side of the gate, the rest between rounds and the wait after a cancelled round.
-const timing = { intro: 4000, lead: 900, window: 180, restMin: 3200, restMax: 4800, retry: 1200 },
+const timing = { intro: 4000, lead: 900, window: 180, restMin: 5000, restMax: 7000, retry: 1200 },
   beats = 3;
-// Gaps after the first and second beat; no pattern repeats twice in a row.
+// Gaps after the first and second beat, easiest first; the run's stage unlocks one more
+// each (two in the first stage), and no pattern repeats twice in a row.
 const patterns = [
-  [550, 850],
-  [850, 550],
   [650, 1000],
   [1000, 650],
+  [550, 850],
+  [850, 550],
   [550, 1000],
   [1000, 550],
 ] as const;
@@ -31,9 +32,12 @@ export class Rhythm {
   // Where the last judged gate stood, for its mark.
   judgmentAngle = 0;
   private velocity = 0.001;
+  private held = false;
   private lastHit = -Infinity;
   private wait = timing.intro;
   private pattern = -1;
+  // Whether the first gate of this round has already gone by once unanswered.
+  private lapped = false;
   private readonly random: Random;
 
   constructor(seed: number) {
@@ -55,30 +59,57 @@ export class Rhythm {
     );
   }
 
-  // `velocity` is radians per wall millisecond at the current playback speed. An unavailable
-  // gate or a long frame cancels the round; `keep` leaves its feedback showing.
-  advance(ms: number, available: boolean, angle: number, velocity: number, keep = false): void {
+  // `velocity` is radians per wall millisecond at the current playback speed. A long frame or
+  // an unavailable gate cancels the round, except while a choice is open (`keep`): then the
+  // round holds its beats and resumes with a fresh lead once the choice is made.
+  // While `urgent` (a giant on the field, the critical breach) the rest between rounds runs half
+  // again as fast, so the beat comes more often where the run is decided; `stage` is the run's
+  // stage, which sets how many patterns can come.
+  advance(
+    ms: number,
+    available: boolean,
+    angle: number,
+    velocity: number,
+    keep = false,
+    urgent = false,
+    stage = 0,
+  ): void {
     this.angle = angle;
     this.velocity = Math.max(0.00001, velocity);
     this.feedbackAge += ms;
-    if (!available || ms > 250) return this.cancel(keep && ms <= 250);
+    if (ms > 250 || (!available && !keep)) return this.cancel(keep && ms <= 250);
+    if (!available) {
+      this.held = this.active;
+      return;
+    }
+    if (this.held) {
+      this.held = false;
+      this.placeGate(timing.lead, angle);
+      return;
+    }
     if (!this.active) {
-      this.wait -= ms;
+      this.wait -= urgent ? ms * 1.5 : ms;
       if (this.wait > 0) return;
       this.active = true;
       this.age = this.hits = 0;
       this.lastHit = -Infinity;
-      const next = Math.floor(this.random.next() * (patterns.length - (this.pattern < 0 ? 0 : 1)));
-      this.pattern = this.pattern < 0 || next < this.pattern ? next : next + 1;
+      this.lapped = false;
+      const open = Math.min(patterns.length, 2 + stage),
+        last = this.pattern < open ? this.pattern : -1,
+        next = Math.floor(this.random.next() * (open - (last < 0 ? 0 : 1)));
+      this.pattern = last < 0 || next < last ? next : next + 1;
       this.placeGate(timing.lead, angle);
       this.feedback = null;
       return;
     }
     this.age += ms;
     if (this.angle - this.gateAngle <= this.windowAngle + 1e-9) return;
-    // Before the first hit a passed gate waits a lap; after it, passing is a miss.
-    if (this.hits === 0) this.gateAngle += Math.ceil((this.angle - this.gateAngle) / TAU) * TAU;
-    else this.finish('miss');
+    // Before the first hit a passed gate waits one lap; passing it again, or any gate after the
+    // first hit, is a miss.
+    if (this.hits === 0 && !this.lapped) {
+      this.lapped = true;
+      this.gateAngle += Math.ceil((this.angle - this.gateAngle) / TAU) * TAU;
+    } else this.finish('miss');
   }
 
   tap(): 'ignored' | 'hit' | 'complete' | 'miss' {
@@ -106,6 +137,7 @@ export class Rhythm {
       this.active = false;
       this.wait = timing.retry;
       this.hits = 0;
+      this.held = false;
     }
     if (!keepFeedback) this.feedback = null;
   }

@@ -35,6 +35,8 @@ export type Events = {
   pact: { id: PactId; mass: number };
   recover: { removed: number; mass: number };
   resonance: { beat: Beat };
+  shed: { mass: number; streak: number };
+  stagger: { id: number };
   release: { shots: number };
   thunder: { count: number };
   build: { id: 'charge' | 'surge' | 'overcharge'; step: number };

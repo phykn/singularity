@@ -58,15 +58,10 @@ export function Guide({
           {c.guideLate(
             rules.bosses.map((boss) => formatTime(boss.time)),
             formatTime(rules.critical.time),
+            g.recovery.rescueSeconds,
           )}
         </p>
-        <p>
-          {c.guideEvolve(
-            numberText(g.evolution.chance * 100),
-            numberText(g.evolution.maxChance * 100),
-            g.pacts.max,
-          )}
-        </p>
+        <p>{c.guideEvolve(numberText(g.evolution.chance * 100), g.pacts.max)}</p>
         <div className="particle-guide">
           {particleIds.map((id) => (
             <div key={id}>
@@ -112,7 +107,7 @@ export function Guide({
             </div>
           ))}
         </div>
-        <p className="muted">{c.guideLimits(g.skillSlots, g.slotKills[0])}</p>
+        <p className="muted">{c.guideLimits(g.skillSlots, g.slotKills)}</p>
       </div>
     </Dialog>
   );

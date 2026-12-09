@@ -28,6 +28,8 @@ export type Target = Point & {
   hitAt?: number;
   boss?: BossKind;
   final?: boolean;
+  // Game time until which a giant stays staggered by a completed beat round.
+  staggered?: number;
   // The gluon that holds this quark; the gluon takes less damage while any are held.
   tether?: number;
   // A veiled particle's first hit only reveals it.

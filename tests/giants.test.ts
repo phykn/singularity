@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Game } from '../src/game/Game.ts';
-import { rules } from '../src/game/rules.ts';
+import { isPact, rules } from '../src/game/rules.ts';
 import type { BossKind } from '../src/game/rules.ts';
-import { logged, tickRate } from './helpers.ts';
+import { logged, strike, tickRate } from './helpers.ts';
 
 // Spawning off; the clock jumps to just before `seconds` and runs one tick.
 function at(g: Game, seconds: number): void {
@@ -67,15 +67,17 @@ test('the Higgs decides the run: popped is a win, reaching the core is a loss', 
   assert.equal(lost.result?.trigger, 'boss-absorbed');
 });
 
-test('two fallen giants open the fifth slot', () => {
-  const g = fresh();
+test('fallen giants open the slots in growth.slotKills', () => {
+  const g = fresh(),
+    slots = (down: number) =>
+      rules.growth.skillSlots + rules.growth.slotKills.filter((k) => down >= k).length;
   assert.equal(g.growth.skillSlots, rules.growth.skillSlots);
-  for (const boss of rules.bosses.slice(0, 2)) {
+  rules.bosses.slice(0, 3).forEach((boss, i) => {
     at(g, boss.time);
     g.damageTarget(giant(g, boss.kind), 1e12);
-  }
-  assert.equal(g.growth.skillSlots, rules.growth.skillSlots + 1);
-  assert.equal(g.banner?.kind, 'slot-open');
+    assert.equal(g.growth.skillSlots, slots(i + 1));
+    if (rules.growth.slotKills.includes(i + 1)) assert.equal(g.banner?.kind, 'slot-open');
+  });
 });
 
 // A cleared run continued beyond the singularity.
@@ -134,4 +136,32 @@ test('quitting an endless run keeps the clear and reports the time beyond', () =
   assert.ok(Math.abs(g.result!.endless!.seconds - 10) < 0.1);
   assert.equal(g.clearResult?.outcome, 'success');
   assert.equal(fresh().retire(), false, 'a normal run cannot retire');
+});
+
+test('the critical breach and the Higgs each open a choice with a pact on it', () => {
+  for (const seconds of [rules.critical.time, rules.higgs.time]) {
+    const g = fresh();
+    Object.assign(g.growth.ranks, { repeat: 1, chain: 1 });
+    g.growth.refresh();
+    if (seconds === rules.higgs.time) g.giants.count = rules.bosses.length;
+    at(g, seconds);
+    const cards = g.growth.choice?.cards ?? [];
+    assert.ok(
+      cards.some((c) => isPact(c.id)),
+      `${seconds}: ${JSON.stringify(cards)}`,
+    );
+  }
+});
+
+test('a fallen giant takes its shed of mass from the core', () => {
+  const g = fresh(),
+    gluon = rules.bosses[0];
+  at(g, gluon.time);
+  g.mass = 40;
+  const boss = giant(g, 'gluon');
+  boss.hp = 1;
+  strike(g, boss);
+  g.run(1);
+  assert.equal(g.mass, 40 - gluon.shed);
+  assert.equal(logged(g, 'shed').at(-1)?.data.mass, gluon.shed);
 });
